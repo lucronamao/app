@@ -301,6 +301,17 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;st
 .vc-cl.atrasada{color:var(--verm)}
 .vc-cl.hoje,.vc-cl.logo{color:var(--ambar)}
 .vc-cl.longe{color:var(--cinza)}
+.inv-total{text-align:center;padding:4px 4px 14px;margin-bottom:12px;border-bottom:1px solid var(--linha)}
+.inv-total .l{font-size:13px;color:var(--cinza);font-weight:600;text-transform:lowercase}
+.inv-total .v{font-size:28px;font-weight:800;color:var(--vinho);line-height:1.2;margin-top:2px}
+.inv-partes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:6px;font-size:13px;color:var(--cinza)}
+.inv-partes b{color:var(--tinta)}
+.ent-box{margin-top:14px;background:var(--rose-2);border:1px solid var(--rose);border-radius:14px;padding:12px}
+.ent-tit{font-weight:800;font-size:15px;color:var(--vinho)}
+.ent-box label{margin-top:8px}
+.ent-prev{margin-top:9px;font-size:13px;color:var(--cinza);line-height:1.45}
+.ent-prev.ok{color:var(--verde)}
+.ent-prev.ok b{color:var(--verde)}
 .nota-caixa{font-size:12.5px;color:var(--cinza);line-height:1.45;margin-top:10px;text-align:center}
 .parc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:6px}
 .parc-grid button{padding:12px 4px;background:var(--rose);color:var(--tinta);font-weight:700;font-size:14.5px}
@@ -2396,26 +2407,64 @@ const Produto = {
         <div><label for="pCusto">quanto VOCÊ pagou (custo)</label><input id="pCusto" data-moeda inputmode="numeric" value="${p?fmtMoeda(p.custo):''}" placeholder="R$ 0,00"></div>
         <div><label for="pPreco">preço de venda</label><input id="pPreco" data-moeda inputmode="numeric" value="${p?fmtMoeda(p.preco):''}" placeholder="R$ 0,00"></div>
       </div>
-      <label for="pQtd">quantidade em estoque</label><input id="pQtd" inputmode="numeric" value="${p?escA(p.qtd):''}" placeholder="0">
+      ${p?`<div class="ent-box">
+        <div class="ent-tit">Chegou mercadoria?</div>
+        <div class="linha2">
+          <div><label for="pChegou">quantas peças chegaram</label><input id="pChegou" inputmode="numeric" placeholder="0" autocomplete="off" oninput="Produto.previaEntrada()"></div>
+          <div><label for="pCustoNovo">quanto pagou em cada</label><input id="pCustoNovo" data-moeda inputmode="numeric" value="${fmtMoeda(p.custo)}" placeholder="R$ 0,00" oninput="Produto.previaEntrada()"></div>
+        </div>
+        <div class="ent-prev" id="pEntPrev" aria-live="polite">As peças que chegam somam no estoque. Não precisa fazer a conta.</div>
+      </div>`:''}
+      <label for="pQtd">${p?'quantidade em estoque agora <span class="opcional">(só pra corrigir a contagem)</span>':'quantidade em estoque'}</label><input id="pQtd" inputmode="numeric" value="${p?escA(p.qtd):''}" placeholder="0"${p?' oninput="Produto.previaEntrada()"':''}>
       <div id="pLucroPrev" class="aviso verde oculto" style="margin-top:12px"></div>
       <button class="btn" onclick="Produto.salvar(${p?idn(p.id):0})">Salvar produto</button>
       ${p?`<button class="btn perigo" onclick="Produto.excluir(${idn(p.id)})">Excluir produto</button>`:''}`);
     ['pCusto','pPreco'].forEach(i=>document.getElementById(i).addEventListener('input',this.previa));
     this.previa(); },
-  previa(){ const c=num(document.getElementById('pCusto').value), v=num(document.getElementById('pPreco').value);
+  /* ===== CHEGOU MERCADORIA SOMA NO ESTOQUE (29/11/2026) =====
+     Bug relatado por cliente: "adicionei mais de 1.200 em compra e o investido ficou uns
+     400". Duas causas, reproduzidas: (1) pra repor, o unico caminho era editar e digitar a
+     quantidade, que SUBSTITUIA a de antes (tinha 3, chegaram 10, ficava 10); (2) o custo
+     novo sobrescrevia o das pecas antigas. Agora o que chega SOMA, e o custo vira a media
+     das pecas antigas com as novas (custo medio), que e o que cada peca custou de fato. */
+  entradaCalc(){
+    const q=document.getElementById('pChegou'); if(!q) return null;
+    const chegou=Math.max(0,Math.round(num(q.value)));
+    const tem=Math.max(0,Math.round(num(document.getElementById('pQtd').value)));
+    const cAnt=num(document.getElementById('pCusto').value), cNovo=num(document.getElementById('pCustoNovo').value);
+    if(!chegou) return {chegou:0, qtd:tem, custo:cAnt};
+    const qtd=tem+chegou;
+    const custo=Math.round(((cAnt*tem)+(cNovo*chegou))/qtd*100)/100;
+    return {chegou, qtd, custo, cNovo, tem};
+  },
+  previaEntrada(){
+    const el=document.getElementById('pEntPrev'), k=this.entradaCalc(); if(!el||!k) return;
+    if(!k.chegou){ this.previa(); el.className='ent-prev'; el.textContent='As peças que chegam somam no estoque. Não precisa fazer a conta.'; return; }
+    this.previa();
+    el.className='ent-prev ok';
+    el.innerHTML=`Estoque vai de <b>${k.tem}</b> para <b>${k.qtd}</b> peças · essa compra: <b>${rs(k.cNovo*k.chegou)}</b>`
+      +(Math.abs(k.custo-num(document.getElementById('pCusto').value))>=0.005?`<br>custo médio de cada peça: <b>${rs(k.custo)}</b>`:'');
+  },
+  previa(){ const k=Produto.entradaCalc(); let c=num(document.getElementById('pCusto').value); const v=num(document.getElementById('pPreco').value);
+    if(k && k.chegou) c=k.custo;   /* com mercadoria chegando, o lucro e sobre o custo medio */
     const el=document.getElementById('pLucroPrev');
     if(v>0&&c>=0){ el.classList.remove('oculto');
       el.textContent = v>c ? `Você lucra ${rs(v-c)} por peça (margem de ${Math.round((v-c)/v*100)}%)`
         : 'Atenção: esse preço não cobre o custo!'; } else el.classList.add('oculto'); },
   salvar(id){ const nome=document.getElementById('pNome').value.trim();
     const custo=num(document.getElementById('pCusto').value), preco=num(document.getElementById('pPreco').value);
-    const qtd=Math.max(0,Math.round(num(document.getElementById('pQtd').value)));
+    let qtd=Math.max(0,Math.round(num(document.getElementById('pQtd').value)));
     if(!nome){ toast('Dá um nome pro produto'); return; }
     if(preco<=0){ toast('Coloca o preço de venda'); return; }
-    if(id){ const p=D.dados.produtos.find(x=>x.id===id); Object.assign(p,{nome,custo,preco,qtd}); }
-    else D.dados.produtos.push({id:D.id(),nome,custo,preco,qtd});
+    const k=id ? this.entradaCalc() : null;
+    if(k && k.chegou && !(k.cNovo>0)){ toast('Coloca quanto você pagou em cada peça que chegou'); return; }
+    let cFinal=custo;
+    if(k && k.chegou){ qtd=k.qtd; cFinal=k.custo; }
+    if(id){ const p=D.dados.produtos.find(x=>x.id===id); Object.assign(p,{nome,custo:cFinal,preco,qtd}); }
+    else D.dados.produtos.push({id:D.id(),nome,custo:cFinal,preco,qtd});
     if(!D.gravar()) return;
-    Modal.fechar(); Tela.render(); toast(id?'Produto atualizado ✓':'Produto cadastrado ✓'); },
+    Modal.fechar(); Tela.render();
+    toast(k && k.chegou ? 'Entraram '+k.chegou+' peças · agora são '+qtd : (id?'Produto atualizado ✓':'Produto cadastrado ✓'), !!(k && k.chegou)); },
   /* o botao vermelho fica logo abaixo do Salvar: um toque errado apagava na hora */
   excluir(id){ const p=D.dados.produtos.find(x=>x.id===id); if(!p) return;
     Modal.abrir(`<h3>Excluir este produto?</h3><p class="sub"><b>${escA(p.nome)}</b> sai do estoque. As vendas já registradas continuam no histórico.</p>
@@ -2786,10 +2835,14 @@ const Tela = {
     const investido=ps.reduce((s,p)=>s+p.custo*un(p),0);
     const emVenda=ps.reduce((s,p)=>s+p.preco*un(p),0);
     const total=ps.length;
+    /* o custo das pecas que ja sairam em venda (fiado incluso: a mercadoria saiu). Somado
+       ao que esta parado, e o total que ela pôs em mercadoria, que e o numero que ela
+       procura em "investido". Antes a tela so mostrava o parado, que cai a cada venda. */
+    const jaVendido=Math.round(D.dados.vendas.reduce((s,v)=>s+(v.itens||[]).reduce((a,i)=>a+(Number(i.custo)||0)*(Number(i.qtd)||0),0),0)*100)/100;
     if(this.buscaEstoque) ps=ps.filter(p=>p.nome.toLowerCase().includes(this.buscaEstoque.toLowerCase()));
     if(this.filtroEstoque==='acabando') ps=ps.filter(p=>p.qtd>0&&p.qtd<=2);
     if(this.filtroEstoque==='acabou') ps=ps.filter(p=>p.qtd<=0);
-    return {ps, investido, emVenda, lucro:emVenda-investido, total};
+    return {ps, investido, emVenda, lucro:emVenda-investido, total, jaVendido};
   },
   estoqueListaHTML(){
     const {ps,total}=this.estoqueFiltrado();
@@ -2820,11 +2873,18 @@ const Tela = {
     el.innerHTML=this.estoqueListaHTML();
     if(k) k.textContent=this.estoqueFiltrado().ps.reduce((s,p)=>s+Math.max(0,Number(p.qtd)||0),0); },
   telaEstoque(){
-    const {ps,investido,emVenda,lucro,total}=this.estoqueFiltrado();
+    const {ps,investido,emVenda,lucro,total,jaVendido}=this.estoqueFiltrado();
     const g=n=>Math.abs(n)>=10000?'grande':'';
-    return `<div class="card"><div class="kpis">
+    const totInv=Math.round((investido+jaVendido)*100)/100;
+    return `<div class="card">
+      ${totInv>0?`<div class="inv-total">
+        <div class="l">investido em mercadoria até hoje</div>
+        <div class="v">${rs(totInv)}</div>
+        <div class="inv-partes"><span><b>${rs(investido)}</b> parado no estoque</span><span><b>${rs(jaVendido)}</b> já saiu em vendas</span></div>
+      </div>`:''}
+      <div class="kpis">
         <div class="kpi"><div class="v" id="estoquePecas">${ps.reduce((s,p)=>s+Math.max(0,Number(p.qtd)||0),0)}</div><div class="l">peças em estoque</div></div>
-        <div class="kpi"><div class="v ${g(investido)}">${rs(investido)}</div><div class="l">investido em estoque</div></div>
+        <div class="kpi"><div class="v ${g(investido)}">${rs(investido)}</div><div class="l">custo do que está no estoque</div></div>
         <div class="kpi"><div class="v ${g(emVenda)}">${rs(emVenda)}</div><div class="l">valor de venda do estoque</div></div>
         <div class="kpi"><div class="v ${lucro<0?'neg':'pos'} ${g(lucro)}">${rs(lucro)}</div><div class="l">lucro no estoque</div></div>
       </div></div>
