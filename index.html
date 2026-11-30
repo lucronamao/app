@@ -249,6 +249,58 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;st
   padding:12px 14px;font-size:14px;font-family:inherit;text-align:left;font-weight:600}
 .kpi-link b{font-size:16px;font-weight:800}
 .kpi-link .seta{font-size:22px;font-weight:800;line-height:1;opacity:.7}
+/* ===== DATAS DAS PARCELAS DO FIADO (29/11/2026) =====
+   Vermelho = atrasada, ambar = hoje ou ate 7 dias, cinza = com folga. */
+.kpi-link.atraso{background:var(--verm-bg);color:var(--verm)}
+.v-venc{margin-top:6px;font-size:12.5px;font-weight:600;border-radius:8px;padding:4px 9px;display:inline-block}
+.v-venc.atrasada{background:var(--verm-bg);color:var(--verm)}
+.v-venc.hoje,.v-venc.logo{background:var(--ambar-bg);color:var(--ambar)}
+.v-venc.longe{background:var(--rose-2);color:var(--cinza)}
+.vc-sub{font-size:13px;color:var(--cinza);margin:-2px 0 6px}
+.vc-item{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;
+  padding:11px 0 11px 11px;border-bottom:1px solid var(--linha);border-left:4px solid var(--linha)}
+.vc-item:last-of-type{border-bottom:0}
+.vc-item.atrasada{border-left-color:var(--verm)}
+.vc-item.hoje,.vc-item.logo{border-left-color:var(--ambar)}
+.vc-info{background:none;border:0;padding:0;min-height:44px;justify-content:center;text-align:left;font-family:inherit;min-width:0;display:flex;flex-direction:column;gap:2px;color:var(--tinta)}
+.vc-quem{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc-qual{font-size:12.5px;color:var(--cinza)}
+.vc-prazo{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.vc-prazo small{font-size:12px;color:var(--cinza)}
+.vc-pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--rose-2);color:var(--cinza)}
+.vc-item.atrasada .vc-pill{background:var(--verm-bg);color:var(--verm)}
+.vc-item.hoje .vc-pill,.vc-item.logo .vc-pill{background:var(--ambar-bg);color:var(--ambar)}
+.vc-acoes{grid-column:1/-1;display:flex;gap:6px;padding-right:2px}
+.vc-acoes .va{flex:1;min-height:44px;padding:9px 4px;font-size:13px;font-weight:700;border-radius:10px;background:var(--rose);color:var(--vinho)}
+.vc-acoes .va.principal{background:var(--vinho);color:#fff}
+.vc-acoes .va.cobrar{background:var(--ambar-bg);color:var(--ambar)}
+.vc-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.vc-chip{font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 11px}
+.vc-chip.atrasada{background:var(--verm-bg);color:var(--verm)}
+.vc-chip.hoje,.vc-chip.logo{background:var(--ambar-bg);color:var(--ambar)}
+.vc-ord{font-size:12px;color:var(--cinza);margin-left:auto}
+/* o quadro que escolhe as datas */
+.vc-at{flex-wrap:wrap}
+.vc-at button{min-width:calc(50% - 4px);font-size:13.5px;padding:11px 6px}
+.vc-at3 button{font-size:13px;padding:11px 4px}
+.vc-lista{margin-top:10px;border:1px solid var(--linha);border-radius:12px;padding:2px 10px}
+.vc-linha{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--linha)}
+.vc-linha:last-child{border-bottom:0}
+.vc-linha input{width:auto;margin:0;padding:8px 8px;font-size:15px;min-height:44px}
+.vc-rot{font-size:13px;font-weight:600;color:var(--cinza);margin:12px 0 4px}
+.vc-linha.paga{color:var(--cinza)}
+.vc-n{font-weight:800;color:var(--vinho)}
+.vc-v{font-weight:700;font-size:14.5px}
+.vc-ok{font-size:13px;font-weight:700;color:var(--verde);padding:8px 4px}
+.vc-dica{font-size:12.5px;color:var(--cinza);margin-top:7px;line-height:1.4}
+.vc-sem{margin-top:4px;background:var(--rose-2);border-radius:11px;padding:10px 12px;font-size:13.5px;color:var(--cinza);text-align:center}
+/* o cronograma dentro do receber */
+.vc-crono{border-top:1px solid var(--rose);margin-top:8px;padding-top:6px}
+.vc-cl{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;font-weight:600}
+.vc-cl.paga{color:var(--verde);font-weight:500}
+.vc-cl.atrasada{color:var(--verm)}
+.vc-cl.hoje,.vc-cl.logo{color:var(--ambar)}
+.vc-cl.longe{color:var(--cinza)}
 .nota-caixa{font-size:12.5px;color:var(--cinza);line-height:1.45;margin-top:10px;text-align:center}
 .parc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:6px}
 .parc-grid button{padding:12px 4px;background:var(--rose);color:var(--tinta);font-weight:700;font-size:14.5px}
@@ -591,6 +643,39 @@ function textoParcelas(v){
   const n = v && v.parcelas ? v.parcelas : 1;
   return n>1 ? n+'x de '+rs(valorParcela(baseParcela(v),n)) : '';
 }
+/* ===== DATA DE CADA PARCELA DO FIADO (29/11/2026) =====
+   Pedido de mais de uma cliente: "fiado de 300, dividir em parcelas e colocar as
+   datas". A venda fiada guarda v.vencimentos=['AAAA-MM-DD',...], uma data por
+   parcela do acordo (no fiado a vista, uma data so: quando ela combinou de pagar).
+   Sem o campo, o fiado e o de sempre, sem data. O que esta pago continua vindo dos
+   recebimentos: as parcelas se cobrem em ordem, a 1a primeiro. */
+/* valor da parcela i: a de sempre (arredondada pra cima), sem passar do que ainda
+   resta do acordo; a ultima leva o resto. Assim a soma das parcelas e o acordo exato. */
+function parcelaN(base,n,i){
+  const vp=valorParcela(base,n), resto=Math.max(0, Math.round((base-vp*i)*100)/100);
+  return i<n-1 ? Math.min(vp,resto) : resto; }
+function somaDias(iso,n){ const d=new Date(iso+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+/* mes seguinte no mesmo dia; dia 31 em mes de 30 cai no ultimo dia do mes */
+function somaMeses(iso,n){
+  const [a,m,d]=iso.split('-').map(Number);
+  const alvo=new Date(Date.UTC(a,m-1+n,1,12));
+  const ult=new Date(Date.UTC(alvo.getUTCFullYear(),alvo.getUTCMonth()+1,0,12)).getUTCDate();
+  alvo.setUTCDate(Math.min(d,ult)); return alvo.toISOString().slice(0,10); }
+/* k = indice da parcela que cai na `primeira` (num acordo com parcelas ja pagas, a
+   data escolhida e a da proxima aberta, e as de antes ficam pra tras no calendario) */
+function gerarVencimentos(primeira,n,passo,k){
+  k=k||0; const out=[]; for(let i=0;i<n;i++){ const j=i-k;
+    out.push(passo==='7'?somaDias(primeira,7*j):passo==='15'?somaDias(primeira,15*j):somaMeses(primeira,j)); }
+  return out; }
+function diasAte(iso){ return Math.round((new Date(iso+'T12:00:00Z')-new Date(hoje()+'T12:00:00Z'))/864e5); }
+function dataCurta(iso){ const p=String(iso).split('-'); return p[2]+'/'+p[1]; }
+/* como o prazo se le: a cor diz a urgencia, o texto diz quanto falta */
+function prazoDe(dias){
+  if(dias<0) return {cls:'atrasada', txt:'atrasada há '+(-dias)+(dias===-1?' dia':' dias')};
+  if(dias===0) return {cls:'hoje', txt:'vence hoje'};
+  if(dias===1) return {cls:'logo', txt:'vence amanhã'};
+  if(dias<=7) return {cls:'logo', txt:'vence em '+dias+' dias'};
+  return {cls:'longe', txt:'vence em '+dias+' dias'}; }
 /* ===== DESCONTO NA HORA DA VENDA (30/09/2026) =====
    Pedido de compradoras: nao dava pra dar desconto no ato. A venda guarda o
    desconto JA EM REAIS em v.desconto, e v.total nasce liquido (itens - desconto).
@@ -841,12 +926,15 @@ const Backup = {
        toda linha da mesma venda, e backup antigo sem elas le desconto zero */
     /* cliente_id entrou em 03/11/2026, no fim: a venda escolhida pelo Clientes na Mao.
        Backup antigo nao tem a coluna, e a venda liga a cliente pelo nome, como sempre */
-    L.push('venda;data;produto_id;produto;qtd;preco_unit;custo_unit;pagamento;cliente;pago;recebido;parcelas;base_parcela;desconto;desconto_pct;cliente_id');
+    /* vencimentos entrou em 29/11/2026, no fim: as datas das parcelas do fiado, separadas
+       por | (AAAA-MM-DD). Backup antigo nao tem a coluna, e o fiado volta sem data */
+    L.push('venda;data;produto_id;produto;qtd;preco_unit;custo_unit;pagamento;cliente;pago;recebido;parcelas;base_parcela;desconto;desconto_pct;cliente_id;vencimentos');
     D.dados.vendas.forEach(v=>v.itens.forEach(i=>
       L.push([v.id,v.data,i.produtoId,s(i.nome),i.qtd,n(i.preco),n(i.custo),v.pgto,s(v.cliente||''),v.pago?'sim':'nao',n(Venda.jaPago(v)),v.parcelas||1,
         (typeof v.parcelasBase==='number'?n(v.parcelasBase):''),
         (descontoDe(v)?n(v.desconto):''),(v.descPct?n(v.descPct):''),
-        (v.clienteId!=null?v.clienteId:'')].join(';'))));
+        (v.clienteId!=null?v.clienteId:''),
+        (Array.isArray(v.vencimentos)?v.vencimentos.join('|'):'')].join(';'))));
     L.push('');
     /* Historico de recebimento do fiado: uma linha por pagamento parcial.
        Sem esta secao, restaurar um backup perderia as datas dos parciais. */
@@ -980,6 +1068,7 @@ const Backup = {
       if(nr(v.desconto)>0) n.desconto=nr(v.desconto);
       if(nr(v.descPct)>0) n.descPct=nr(v.descPct);
       if(v.clienteId!=null && int(v.clienteId)!==null) n.clienteId=int(v.clienteId);
+      if(pgto==='fiado' && Array.isArray(v.vencimentos)){ const vc=v.vencimentos.map(dia).filter(Boolean); if(vc.length) n.vencimentos=vc; }
       if(Array.isArray(v.adicoes)) n.adicoes=v.adicoes.filter(a=>a&&typeof a==='object').map(a=>({data:dia(a.data)||data,
         itens:(Array.isArray(a.itens)?a.itens:[]).filter(i=>i&&typeof i==='object').map(i=>({nome:tx(i.nome), qtd:Math.max(1,int(i.qtd)||1), preco:nr(i.preco)}))}));
       if(Array.isArray(v.edicoes)) n.edicoes=v.edicoes.filter(e=>e&&typeof e==='object').map(e=>{
@@ -1056,6 +1145,8 @@ const Backup = {
           descPct:(c2.length>14&&String(c2[14]).trim()!=='')?num2(c2[14]):0,
           /* coluna 15 (cliente_id) so existe do backup de 03/11/2026 em diante */
           clienteId:(c2.length>15&&String(c2[15]).replace(/"/g,'').trim()!=='')?(parseInt(String(c2[15]).replace(/"/g,''))||null):null,
+          /* coluna 16 (vencimentos) so existe do backup de 29/11/2026 em diante */
+          vencimentos:(c2.length>16)?String(c2[16]).replace(/"/g,'').split('|').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)):[],
           pagamentos:null};
         vendasMap[id].itens.push({produtoId:parseInt(c2[2])||0,nome:uns(c2[3]),
           qtd:parseInt(c2[4])||1,preco:num2(c2[5]),custo:num2(c2[6])});
@@ -1101,6 +1192,7 @@ const Backup = {
       } else { v.pagamentos=null; v.pago=true; }
       delete v._recebido;
       if(v.parcelasBase===null) delete v.parcelasBase;
+      if(v.pgto!=='fiado' || !v.vencimentos.length) delete v.vencimentos;
       if(v.clienteId==null) delete v.clienteId;   /* venda sem cliente escolhida fica do formato de sempre */
       return v; })
       .sort((a,b)=>String(b.data).localeCompare(String(a.data)));
@@ -1312,6 +1404,13 @@ const Venda = {
         ${['pix','dinheiro','cartão','fiado'].map(f=>`<button id="pg-${f}" class="${c.pgto===f?'on':''}" onclick="Venda.pgto('${f}')">${f==='fiado'?'fiado (anotar)':f}</button>`).join('')}
       </div>
 
+      <div id="entArea" class="${c.pgto==='fiado'?'':'oculto'}">
+        <label for="entValor">ela deu entrada? <span class="opcional">(se deu, quanto)</span></label>
+        <input id="entValor" data-moeda inputmode="numeric" placeholder="R$ 0,00 (sem entrada)"
+          value="${c.entrada>0?fmtMoeda(c.entrada):''}" autocomplete="off" oninput="Venda.entLer()">
+        <div class="fi-previa aviso-erro oculto" id="entErro" role="alert"></div>
+      </div>
+
       <div id="parcCampo" class="${par?'':'oculto'}">
         <label>em quantas vezes?</label>
         <div class="parc-grid" id="parcGrid">
@@ -1320,6 +1419,7 @@ const Venda = {
         </div>
         <div class="parc-info" id="parcInfo"></div>
       </div>
+      <div id="vencArea" class="${c.pgto==='fiado'?'':'oculto'}"></div>
 
       ${Partes.temClientes()
         ? `<label for="fiadoNome">Cliente <span id="nomeOpc" class="opcional">(opcional)</span></label>
@@ -1449,6 +1549,10 @@ const Venda = {
     const c=this.carrinho, f=c.pgto;
     const cp=document.getElementById('parcCampo');
     if(cp) cp.classList.toggle('oculto', !this.ehParcelavel(f));
+    const va=document.getElementById('vencArea');
+    if(va) va.classList.toggle('oculto', f!=='fiado');
+    const ea=document.getElementById('entArea');
+    if(ea) ea.classList.toggle('oculto', f!=='fiado');
     const opc=document.getElementById('nomeOpc');
     if(opc){ opc.textContent = f==='fiado' ? '(pra você cobrar depois)' : '(opcional)';
              opc.classList.toggle('obrig', f==='fiado'); }
@@ -1457,13 +1561,36 @@ const Venda = {
     document.querySelectorAll('#parcGrid button').forEach((b,i)=>
       b.classList.toggle('on', PARCELAS_OPC[i]===n));
     this.pintarParcela(); },
+  /* ===== ENTRADA NO FIADO (29/11/2026) =====
+     Pedido do Vini: a freguesa as vezes paga uma parte na hora e anota o resto.
+     A entrada vira o 1o recebimento (no dia da venda, entra no caixa e no lucro de
+     hoje) e as parcelas sao sobre o resto (parcelasBase), igual ao "somar na conta". */
+  entLer(){ const i=document.getElementById('entValor'); if(!i||!this.carrinho) return;
+    this.carrinho.entrada=Math.round(num(i.value)*100)/100; this.pintarParcela(); },
+  entErro(){ const c=this.carrinho; if(!c||c.pgto!=='fiado'||!(c.entrada>0)) return null;
+    const t=this.contaCarrinho().total;
+    if(c.entrada>=t) return 'A entrada cobre a venda toda. Registre como pix, dinheiro ou cartão.';
+    return null; },
   pintarParcela(){
     const el=document.getElementById('parcInfo'); if(!el) return;
     const c=this.carrinho, n=c.parcelas||1;
     const total=this.contaCarrinho().total;
-    el.innerHTML = n>1
+    const ent=(c.pgto==='fiado' && c.entrada>0) ? c.entrada : 0;
+    const er=this.entErro(), ee=document.getElementById('entErro');
+    if(ee){ ee.classList.toggle('oculto',!er); ee.textContent=er||''; }
+    const resto=Math.max(0, Math.round((total-ent)*100)/100);
+    el.innerHTML = ent>0 && !er
+      ? `entrada <b>${rs(ent)}</b> + ${n>1?`<b>${n}x de ${rs(valorParcela(resto,n))}</b>`:`<b>${rs(resto)}</b> depois`} · total ${rs(total)}`
+      : n>1
       ? `<b>${n}x de ${rs(valorParcela(total,n))}</b> · total ${rs(total)}`
       : 'pagamento em uma vez só';
+    /* no fiado, as datas acompanham o numero de parcelas e o total */
+    if(c.pgto==='fiado'){
+      /* entrada invalida (cobre tudo) nao entra na conta: a lista fica igual ao resumo */
+      const base=er ? total : resto;
+      if(!c.venc) c.venc=Venc.novo(n, base, {min:hoje()}); else Venc.ajustar(c.venc, n, base);
+      Venc.montar('vencArea', c.venc);
+    }
   },
   confirmar(){
     const c=this.carrinho;
@@ -1475,13 +1602,18 @@ const Venda = {
     if(d.valor>0 && (d.tipo==='pct' ? d.valor>100 : d.valor>somaItens(c.itens))){
       toast('Desconto maior que o subtotal da venda'); return; }
     const {total, custo, desc}=this.contaCarrinho();
+    const erEnt=this.entErro(); if(erEnt){ toast(erEnt); return; }
+    const entrada=(c.pgto==='fiado' && c.entrada>0) ? c.entrada : 0;
     const parcelas=this.ehParcelavel(c.pgto)?(c.parcelas||1):1;
     const v={id:D.id(),data:hoje(),criadaEm:agora(),itens:c.itens,pgto:c.pgto,
       cliente:c.cliente||null,pago:c.pgto!=='fiado',total,custo,
       /* parcelas e informativo: o numero de vezes combinado com a freguesa */
       parcelas,
       /* fiado nasce com historico de recebimento vazio; o parcial vira linha aqui */
-      pagamentos:c.pgto==='fiado'?[]:null};
+      pagamentos:c.pgto==='fiado'?(entrada>0?[{data:hoje(),valor:entrada}]:[]):null};
+    /* com entrada, o acordo das parcelas e sobre o resto */
+    if(entrada>0) v.parcelasBase=Math.round((total-entrada)*100)/100;
+    if(c.pgto==='fiado'){ const vc=Venc.valor(c.venc); if(vc) v.vencimentos=vc; }
     if(desc>0){ v.desconto=desc; if(d.tipo==='pct') v.descPct=d.valor; }
     /* so quem tem o Clientes ganha o campo; a venda de quem nao tem fica igual a sempre */
     const nCliAntes=Partes.temClientes() ? Lojinha.clientes().length : 0;
@@ -1498,8 +1630,9 @@ const Venda = {
     this.carrinho=null; Modal.fechar(); Tela.render();
     /* no fiado o dinheiro ainda nao entrou: nao anunciar lucro que ela nao recebeu */
     toast(v.pgto==='fiado'
-      ? 'Fiado anotado' + (v.cliente?' · '+v.cliente:'') + ' · '+rs(total)+' a receber'
-      : 'Venda registrada! Você lucrou '+rs(total-custo), v.pgto!=='fiado');
+      ? 'Fiado anotado' + (v.cliente?' · '+v.cliente:'') + (entrada>0?' · entrada '+rs(entrada):'') + ' · '+rs(Venda.saldo(v))+' a receber'
+        + (v.vencimentos ? ' · 1ª em '+dataBR(v.vencimentos[0]) : '')
+      : 'Venda registrada! Você lucrou '+rs(total-custo), v.pgto!=='fiado' || entrada>0);
   },
 
   /* ============ FIADO: recebimento total ou PARCIAL ============
@@ -1527,6 +1660,111 @@ const Venda = {
     const pagas=Math.min(n, Math.floor((noAcordo+0.004)/vp));
     return {n, vp, pagas};
   },
+  /* cada parcela do acordo com o quanto dela ja foi coberto: o que entrou cobre a 1a,
+     depois a 2a, e assim por diante. A ultima leva o resto (a parcela e arredondada
+     pra cima, entao a ultima pode sair alguns centavos menor). */
+  cobertura(v, n, base){
+    n = n || this.parcelasDe(v); base = (base!=null) ? base : baseParcela(v);
+    const vp=valorParcela(base,n);
+    const antes=(typeof v.parcelasBase==='number' && v.parcelasBase>0) ? Math.max(0, v.total-v.parcelasBase) : 0;
+    let resta=Math.max(0, Math.round((this.jaPago(v)-antes)*100)/100);
+    const out=[];
+    for(let i=0;i<n;i++){
+      const val = parcelaN(base,n,i);
+      const cob=Math.min(val, resta); resta=Math.round((resta-cob)*100)/100;
+      const falta=Math.round((val-cob)*100)/100;
+      out.push({i, n, valor:val, pago:cob, falta, quitada:falta<=0.004});
+    }
+    return out;
+  },
+  /* as parcelas com data; null quando o fiado nao tem data combinada */
+  parcelasDetalhe(v){
+    if(!v || v.pgto!=='fiado' || !Array.isArray(v.vencimentos) || !v.vencimentos.length) return null;
+    return this.cobertura(v).map(p=>Object.assign(p,{data:v.vencimentos[p.i]||null}));
+  },
+  /* a proxima parcela aberta e quantas ja passaram da data: e o que ordena o ranking */
+  proximoVenc(v){
+    if(this.saldo(v)<=0) return null;
+    const ps=this.parcelasDetalhe(v); if(!ps) return null;
+    const ab=ps.filter(p=>!p.quitada && p.data); if(!ab.length) return null;
+    const atras=ab.filter(p=>diasAte(p.data)<0);
+    return Object.assign({}, ab[0], {dias:diasAte(ab[0].data), nAtras:atras.length,
+      valorAtras:Math.round(atras.reduce((s,p)=>s+p.falta,0)*100)/100});
+  },
+  /* fiados abertos com data, do mais urgente pro mais folgado */
+  rankingVenc(){
+    return D.dados.vendas.filter(v=>v.pgto==='fiado')
+      .map(v=>({v, p:this.proximoVenc(v)})).filter(x=>x.p)
+      .sort((a,b)=>a.p.dias-b.p.dias || b.p.falta-a.p.falta);
+  },
+  /* ===== PARCELAS E DATAS DE UM FIADO JA ANOTADO (29/11/2026) =====
+     O fiado de 300 que ja existe e agora vai ser dividido, ou o acordo cuja data
+     mudou. Mantendo o numero de parcelas, o acordo e o mesmo: as pagas continuam
+     pagas e so as datas mudam. Trocando o numero, o acordo novo e sobre o que
+     FALTA (como no "somar na conta"), porque o que ela ja pagou nao volta a parcelar. */
+  _datasVenda:null,
+  telaDatas(id){
+    const v=D.dados.vendas.find(x=>x.id===id); if(!v) return;
+    if(this.saldo(v)<=0){ toast('Esse fiado já está quitado'); return; }
+    this._datasVenda=id;
+    const n=this.parcelasDe(v), base=baseParcela(v);
+    const cob=this.cobertura(v,n,base);
+    const st=Venc.novo(n, base, {datas:v.vencimentos, pagas:cob.map(p=>p.quitada), min:v.data});
+    st.orig={n, base, pagas:st.pagas.slice(), datas:st.datas.slice(), primeira:st.primeira, passo:st.passo, sem:st.sem};
+    this._datasSt=st;
+    Modal.abrir(`<h3>Parcelas e datas${v.cliente?' · '+esc(v.cliente):''}</h3>
+      <div class="fi-linhas">
+        <div class="fi-linha"><span>total do fiado</span><span class="v">${rs(v.total)}</span></div>
+        <div class="fi-linha"><span>já recebido</span><span class="v">${rs(this.jaPago(v))}</span></div>
+        <div class="fi-falta"><div class="rot">ela ainda deve</div><div class="big">${rs(this.saldo(v))}</div></div>
+      </div>
+      <label>em quantas vezes ela vai pagar?</label>
+      <div class="parc-grid" id="parcGrid">
+        ${PARCELAS_OPC.map(k=>`<button type="button" class="${n===k?'on':''}"
+          onclick="Venda.setParcelasDatas(${k})">${k===1?'à vista':k+'x'}</button>`).join('')}
+      </div>
+      <div class="parc-info" id="parcInfo"></div>
+      <div id="vencArea"></div>
+      <button class="btn" onclick="Venda.salvarDatas()">Salvar parcelas &#10003;</button>
+      <button class="btn discreto" onclick="Modal.fechar()">Cancelar</button>`);
+    this.pintarDatas();
+  },
+  setParcelasDatas(n){
+    const v=D.dados.vendas.find(x=>x.id===this._datasVenda), st=this._datasSt; if(!v||!st) return;
+    document.querySelectorAll('#parcGrid button').forEach((b,i)=>b.classList.toggle('on', PARCELAS_OPC[i]===n));
+    if(n===st.orig.n){
+      Object.assign(st,{n, base:st.orig.base, pagas:st.orig.pagas.slice(), datas:st.orig.datas.slice(),
+        primeira:st.orig.primeira, passo:st.orig.passo, sem:st.orig.sem});
+      st.k=Venc.primeiraAberta(st);
+    } else {
+      /* acordo novo sobre o que falta: tudo em aberto, datas a partir da 1a */
+      st.n=n; st.base=this.saldo(v); st.pagas=[]; st.k=0;
+      if(!st.primeira || st.primeira<hoje()) st.primeira=somaMeses(hoje(),1);
+      st.datas=gerarVencimentos(st.primeira, n, st.passo);
+    }
+    this.pintarDatas();
+  },
+  pintarDatas(){
+    const st=this._datasSt, el=document.getElementById('parcInfo'); if(!st) return;
+    const novo = st.n!==st.orig.n;
+    if(el) el.innerHTML = st.n>1
+      ? `<b>${st.n}x de ${rs(valorParcela(st.base,st.n))}</b> · ${(novo&&this.jaPago(D.dados.vendas.find(x=>x.id===this._datasVenda)||{total:0}))>0?'sobre o que falta, '+rs(st.base):'total '+rs(st.base)}`
+      : 'ela paga os '+rs(st.base)+' de uma vez';
+    Venc.montar('vencArea', st);
+  },
+  salvarDatas(){
+    const v=D.dados.vendas.find(x=>x.id===this._datasVenda), st=this._datasSt; if(!v||!st) return;
+    if(st.n!==st.orig.n){
+      v.parcelas=st.n;
+      if(this.jaPago(v)>0) v.parcelasBase=this.saldo(v); else delete v.parcelasBase;
+    }
+    const vc=Venc.valor(st);
+    if(vc) v.vencimentos=vc; else delete v.vencimentos;
+    if(!D.gravar()) return;
+    this._datasVenda=null; this._datasSt=null; Modal.fechar(); Tela.render();
+    const p=this.proximoVenc(v);
+    toast(p ? 'Parcelas salvas · próxima em '+dataBR(p.data) : 'Parcelas salvas', true);
+  },
 
   /* ===== UM BOTAO SO PRA RECEBER (14/09/2026) =====
      Regra do Vini: "ele exibe 2 botoes de pagar, mesmo colocando o valor parcial
@@ -1551,13 +1789,22 @@ const Venda = {
       : '';
     const pp=this.parcelasPagas(v);
     /* linha das parcelas: so aparece quando a venda foi combinada parcelada */
-    const linhaParc = pp
+    const det=this.parcelasDetalhe(v), prox=this.proximoVenc(v);
+    let linhaParc = pp
       ? `<div class="fi-parc">combinado em <b>${pp.n}x de ${rs(pp.vp)}</b> · ${pp.pagas} de ${pp.n} ${pp.n===1?'parcela paga':'parcelas pagas'}</div>`
       : '';
+    /* com data combinada: cada parcela na sua linha, com o prazo colorido */
+    if(det) linhaParc += `<div class="vc-crono">${det.map(p=>{
+        const pz=p.quitada?null:prazoDe(diasAte(p.data));
+        return `<div class="vc-cl ${p.quitada?'paga':pz.cls}">
+          <span>${p.n>1?(p.i+1)+'ª · ':''}${esc(dataBR(p.data))}</span>
+          <span>${p.quitada?'paga &#10003;':(p.pago>0?'falta '+rs(p.falta):rs(p.valor))+' · '+pz.txt}</span></div>`; }).join('')}</div>`;
     /* atalhos: so preenchem o campo, nunca dao baixa sozinhos */
     const meia=Math.round(falta/2*100)/100;
     const atalhos=[['tudo que falta', falta]];
-    if(pp && pp.vp < falta) atalhos.push(['uma parcela · '+rs(pp.vp), pp.vp]);
+    if(prox && prox.nAtras>1 && prox.valorAtras<falta) atalhos.push(['as atrasadas · '+rs(prox.valorAtras), prox.valorAtras]);
+    else if(prox && prox.falta<falta) atalhos.push([(prox.n>1?'a '+(prox.i+1)+'ª parcela':'a parcela')+' · '+rs(prox.falta), prox.falta]);
+    else if(pp && pp.vp < falta) atalhos.push(['uma parcela · '+rs(pp.vp), pp.vp]);
     if(!pp && meia>0 && meia<falta) atalhos.push(['metade · '+rs(meia), meia]);
     /* o nome que veio do Cobrar ("Ela pagou") e o mesmo que o Cobrar mostrou */
     const quem=(nomeVisto||v.cliente||'');
@@ -1696,6 +1943,7 @@ const Venda = {
           onclick="Venda.setParcelasConta(${n})">${n===1?'à vista':n+'x'}</button>`).join('')}
       </div>
       <div class="parc-info" id="parcInfo"></div>
+      <div id="vencArea"></div>
       <button class="btn" onclick="Venda.confirmarAddConta()">Somar na conta &#10003;</button>
       <button class="btn discreto" onclick="Venda.cancelarAddConta()">Cancelar</button>`);
     this.pintarParcelaConta(); },
@@ -1714,6 +1962,12 @@ const Venda = {
     el.innerHTML = n>1
       ? `<b>${n}x de ${rs(valorParcela(falta,n))}</b> · faltam ${rs(falta)}`
       : 'ela paga os '+rs(falta)+' de uma vez';
+    /* acordo novo sobre o que falta: as datas partem da proxima que ja estava
+       combinada (se ainda nao passou), senao de daqui a um mes */
+    if(!c.venc){ const p=this.proximoVenc(v);
+      c.venc=Venc.novo(n, falta, {primeira:(p && p.dias>=0) ? p.data : null, min:v.data}); }
+    else Venc.ajustar(c.venc, n, falta);
+    Venc.montar('vencArea', c.venc);
   },
   confirmarAddConta(){
     const v=D.dados.vendas.find(x=>x.id===this._addVenda), c=this.carrinho;
@@ -1731,6 +1985,7 @@ const Venda = {
     v.parcelas=c.parcelas||1;
     /* o acordo foi feito sobre o que FALTA, entao e esse o valor que parcela */
     v.parcelasBase=Math.max(0, Math.round((v.total - this.jaPago(v))*100)/100);
+    { const vc=Venc.valor(c.venc); if(vc) v.vencimentos=vc; else delete v.vencimentos; }
     /* a conta cresceu: se estava quitada, volta a ter saldo aberto */
     v.pago=this.saldo(v)<=0;
     /* registro de que a conta foi mexida depois de aberta, pra ela nao estranhar a data */
@@ -2029,12 +2284,108 @@ const Venda = {
     /* parcelas no recibo: e o numero que a freguesa quer ver, e evita a discussao
        de "quanto era por mes mesmo?" la na frente */
     const par=textoParcelas(v);
-    const linhaPar = par ? `%0AParcelado em: ${encodeURIComponent(par)}` : '';
+    let linhaPar = par ? `%0AParcelado em: ${encodeURIComponent(par)}` : '';
+    const det=this.parcelasDetalhe(v);
+    if(det){ const ab=det.filter(p=>!p.quitada);
+      if(ab.length) linhaPar += `%0A${ab.length>1?'Próximas parcelas':'Vencimento'}:`+ab.map(p=>
+        `%0A${encodeURIComponent((p.n>1?(p.i+1)+'ª · ':'')+dataBR(p.data)+' · '+rs(p.falta))}`).join(''); }
     const linhaCli = v.cliente ? `%0ACliente: ${encodeURIComponent(v.cliente)}` : '';
     const linhaDesc = descontoDe(v)
       ? `Subtotal: ${encodeURIComponent(rs(somaItens(v.itens)))}%0ADesconto: - ${encodeURIComponent(textoDesconto(v))}%0A` : '';
     const txt=`*${encodeURIComponent(loja)}*%0A${encodeURIComponent(v.data.split('-').reverse().join('/'))}${linhaCli}%0A%0A${linhas}%0A%0A${linhaDesc}*Total: ${encodeURIComponent(rs(v.total))}*%0AForma de pagamento: ${encodeURIComponent(v.pgto)}${linhaPar}${extra}%0A%0AObrigada pela preferência!`;
     window.open('https://wa.me/?text='+txt,'_blank','noopener,noreferrer'); }
+};
+/* ============ DATAS DAS PARCELAS: o quadro que escolhe as datas (29/11/2026) ============
+   Um quadro so, usado no fiado novo, no "somar na conta" e no "parcelas" de um fiado
+   ja anotado. Escolher a data da 1a (atalho ou calendario) e o ritmo (mes, 15 dias,
+   semana) gera todas; depois cada data se ajusta sozinha, se ela combinou diferente.
+   Estado: {n, base, primeira, passo, datas, sem, pagas, k}. */
+const Venc = {
+  st:null, el:null,
+  novo(n, base, o){
+    o=o||{};
+    const st={n, base, passo:'mes', datas:[], sem:false, pagas:(o.pagas||[]).slice(), k:0, min:o.min||null};
+    st.k=this.primeiraAberta(st);
+    const ok=Array.isArray(o.datas) && o.datas.length===n && o.datas.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d));
+    if(ok){
+      st.datas=o.datas.slice(); st.primeira=st.datas[st.k];
+      if(n>1){ const g=diasAte(st.datas[1])-diasAte(st.datas[0]); st.passo = g===7?'7' : g===15?'15' : 'mes'; }
+    } else {
+      st.primeira=o.primeira || somaMeses(hoje(),1);
+      st.datas=gerarVencimentos(st.primeira, n, 'mes', st.k);
+    }
+    return st;
+  },
+  primeiraAberta(st){ const i=(st.pagas||[]).findIndex(p=>!p); return i<0 ? 0 : i; },
+  /* o numero de parcelas ou o valor mudou: refaz as datas a partir da escolhida */
+  ajustar(st, n, base){
+    st.base=base;
+    if(n!==st.n){ st.n=n; st.pagas=[]; st.k=0; if(!st.sem) st.datas=gerarVencimentos(st.primeira, n, st.passo, 0); }
+  },
+  valorDe(st,i){ return parcelaN(st.base,st.n,i); },
+  montar(elId, st){ this.el=elId; this.st=st; this.pintar(); },
+  pintar(){
+    const el=document.getElementById(this.el), st=this.st; if(!el||!st) return;
+    const n=st.n, k=st.k;
+    const at=[['em 7 dias',somaDias(hoje(),7)],['em 15 dias',somaDias(hoje(),15)],['em 1 mês',somaMeses(hoje(),1)]];
+    const qual = n>1 ? (k>0 ? 'a '+(k+1)+'ª parcela' : 'a 1ª parcela') : '';
+    const on=b=>`class="${b?'on':''}" aria-pressed="${b?'true':'false'}"`;
+    let h=`<label for="vcPrim">${n>1?'quando vence '+qual+'?':'quando ela vai pagar?'}</label>
+      <div class="dt-atalhos vc-at" role="group" aria-label="atalhos de data">
+        ${at.map(a=>`<button type="button" ${on(!st.sem&&st.primeira===a[1])} onclick="Venc.setPrim('${a[1]}')">${a[0]}</button>`).join('')}
+        <button type="button" ${on(st.sem)} onclick="Venc.semData()">sem data</button>
+      </div>`;
+    if(st.sem){
+      el.innerHTML = h+`<div class="vc-sem">Sem data combinada. Esse fiado não entra nos avisos de vencimento.</div>`;
+      return; }
+    const mn=st.min?` min="${escA(st.min)}"`:'';
+    h+=`<input id="vcPrim" type="date" value="${escA(st.primeira)}"${mn} onchange="Venc.setPrim(this.value,this)">`;
+    if(n>1){
+      h+=`<div class="vc-rot" id="vcPassoRot">de quanto em quanto tempo?</div>
+        <div class="dt-atalhos vc-at3" role="group" aria-labelledby="vcPassoRot">
+          ${[['mes','todo mês'],['15','a cada 15 dias'],['7','toda semana']].map(p=>
+            `<button type="button" ${on(st.passo===p[0])} onclick="Venc.setPasso('${p[0]}')">${p[1]}</button>`).join('')}
+        </div>
+        <div class="vc-lista">
+          ${st.datas.map((d,i)=>{
+            const paga=st.pagas[i];
+            return `<div class="vc-linha${paga?' paga':''}">
+              <span class="vc-n">${i+1}ª</span>
+              <span class="vc-v">${rs(this.valorDe(st,i))}</span>
+              ${paga ? `<span class="vc-ok">paga &#10003;</span>`
+                : `<input type="date" value="${escA(d)}"${mn} aria-label="data da ${i+1}ª parcela, ${escA(rs(this.valorDe(st,i)))}" onchange="Venc.setData(${i},this.value,this)">`}
+            </div>`; }).join('')}
+        </div>
+        <p class="vc-dica">Combinou um dia diferente pra alguma? Toque na data e troque só aquela.</p>`;
+    }
+    el.innerHTML=h;
+  },
+  /* data antes do dia da venda nao existe: volta o campo e explica */
+  antesDoMin(d,inp){ const st=this.st;
+    if(st.min && d<st.min){ toast('A data não pode ser antes de '+dataBR(st.min)); if(inp) inp.value=inp.defaultValue; return true; }
+    return false; },
+  setPrim(d,inp){ const st=this.st; if(!st) return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')){ if(inp) inp.value=inp.defaultValue; return; }
+    if(this.antesDoMin(d,inp)) return;
+    st.sem=false; st.primeira=d; st.datas=gerarVencimentos(d, st.n, st.passo, st.k); this.pintar(); },
+  setPasso(p){ const st=this.st; if(!st) return;
+    st.passo=p; st.datas=gerarVencimentos(st.primeira, st.n, p, st.k); this.pintar(); },
+  setData(i,d,inp){ const st=this.st; if(!st) return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')){ if(inp) inp.value=inp.defaultValue; return; }
+    if(this.antesDoMin(d,inp)) return;
+    /* a ordem das parcelas e a ordem das datas: a 2a nao vence antes da 1a */
+    const ant=st.datas[i-1], prox=st.datas[i+1];
+    if(ant && d<ant){ toast('A '+(i+1)+'ª não pode vencer antes da '+i+'ª ('+dataBR(ant)+')'); if(inp) inp.value=inp.defaultValue; return; }
+    if(prox && d>prox){ toast('A '+(i+1)+'ª não pode vencer depois da '+(i+2)+'ª ('+dataBR(prox)+')'); if(inp) inp.value=inp.defaultValue; return; }
+    if(inp) inp.defaultValue=d;
+    st.datas[i]=d; if(i===st.k){ st.primeira=d; const p=document.getElementById('vcPrim'); if(p) p.value=d; } },
+  semData(){ const st=this.st; if(!st) return; st.sem=true; this.pintar(); },
+  /* o que grava na venda: as datas, ou null quando ficou sem data */
+  valor(st){
+    if(!st || st.sem || !st.primeira) return null;
+    const g=gerarVencimentos(st.primeira, st.n, st.passo, st.k);
+    return g.map((d,i)=>/^\d{4}-\d{2}-\d{2}$/.test(st.datas[i]||'') ? st.datas[i] : d);
+  }
 };
 /* ============ PRODUTO ============ */
 const Produto = {
@@ -2283,11 +2634,61 @@ const Tela = {
       </div>
       ${aReceber>0?`<button class="kpi-link" onclick="Tela.filtroVendas='fiado';Tela.ir('vendas')">
         <span><b>${rs(aReceber)}</b> em fiado pra receber</span><span class="seta">›</span></button>`:''}
+      ${this.alertaAtraso()}
       </div>
       <button class="btn" style="padding:22px;font-size:19px" onclick="Venda.iniciar()">+ Registrar venda</button>
+      ${this.cardVencimentos()}
       <div class="card" style="margin-top:12px"><h2>vendas de hoje</h2>
         ${hj.length?hj.slice(0,5).map(v=>this.itemVenda(v)).join(''):'<div class="vazio">Nenhuma venda hoje ainda.<br>Quando sair, registra em 3 toques.</div>'}
       </div>`;
+  },
+  /* ===== AVISO DE VENCIMENTO NO INICIO (29/11/2026) =====
+     O app nao manda notificacao (nao tem servidor: os dados moram no celular dela).
+     O aviso e na abertura: a faixa vermelha das atrasadas e a lista das que vencem
+     antes, em ordem, com receber e cobrar a um toque. */
+  alertaAtraso(){
+    const r=Venda.rankingVenc().filter(x=>x.p.nAtras>0);
+    if(!r.length) return '';
+    const n=r.reduce((s,x)=>s+x.p.nAtras,0), val=Math.round(r.reduce((s,x)=>s+x.p.valorAtras,0)*100)/100;
+    const nCli=new Set(r.map(x=>(x.v.cliente||'#'+x.v.id).trim().toLowerCase())).size;
+    return `<button class="kpi-link atraso" onclick="Tela.filtroVendas='fiado';Tela.ir('vendas')">
+      <span><b>${n} parcela${n===1?'':'s'} atrasada${n===1?'':'s'}</b> · ${rs(val)}${nCli>1?' de '+nCli+' clientes':''}</span><span class="seta">›</span></button>`;
+  },
+  cardVencimentos(){
+    const r=Venda.rankingVenc(); if(!r.length) return '';
+    const hojeN=r.filter(x=>x.p.dias===0).length, semana=r.filter(x=>x.p.dias>0&&x.p.dias<=7).length;
+    const sub=[hojeN?hojeN+' vence'+(hojeN===1?'':'m')+' hoje':null, semana?semana+' nos próximos 7 dias':null].filter(Boolean).join(' · ');
+    return `<div class="card" style="margin-top:12px"><h2>próximos vencimentos</h2>
+      ${sub?`<p class="vc-sub">${esc(sub)}</p>`:''}
+      ${r.slice(0,5).map(x=>this.itemVenc(x.v,x.p)).join('')}
+      ${r.length>5||D.dados.vendas.some(v=>v.pgto==='fiado'&&Venda.saldo(v)>0&&!Venda.proximoVenc(v))
+        ?`<button class="btn sec" style="margin-top:10px" onclick="Tela.filtroVendas='fiado';Tela.ir('vendas')">ver todos os fiados</button>`:''}
+    </div>`;
+  },
+  itemVenc(v,p){
+    const pz=prazoDe(p.dias);
+    const quem=v.cliente||v.itens.map(i=>i.nome).join(', ');
+    const qual=(p.n>1?(p.i+1)+'ª de '+p.n+' · ':'')+rs(p.falta)+(p.nAtras>1?' · '+p.nAtras+' atrasadas':'');
+    return `<div class="vc-item ${pz.cls}">
+      <button class="vc-info" onclick="Venda.telaReceber(${idn(v.id)})">
+        <span class="vc-quem">${esc(quem)}</span>
+        <span class="vc-qual">${esc(qual)}</span>
+      </button>
+      <div class="vc-prazo"><span class="vc-pill">${esc(pz.txt)}</span><small>${esc(dataBR(p.data))}</small></div>
+      <div class="vc-acoes">
+        <button class="va principal" onclick="Venda.telaReceber(${idn(v.id)})">receber</button>
+        <button class="va cobrar" onclick="Partes.cobrar(${idn(v.id)})">cobrar</button>
+      </div>
+    </div>`;
+  },
+  /* no fiado pendente: quantas atrasadas e quantas vencem na semana, em cima da lista */
+  resumoVenc(){
+    const r=Venda.rankingVenc(); if(!r.length) return '';
+    const atr=r.filter(x=>x.p.dias<0).length, hj=r.filter(x=>x.p.dias===0).length, sem=r.filter(x=>x.p.dias>0&&x.p.dias<=7).length;
+    const ch=[atr?`<span class="vc-chip atrasada">${atr} atrasada${atr===1?'':'s'}</span>`:'',
+      hj?`<span class="vc-chip hoje">${hj} vence${hj===1?'':'m'} hoje</span>`:'',
+      sem?`<span class="vc-chip logo">${sem} em 7 dias</span>`:''].join('');
+    return ch?`<div class="vc-chips">${ch}<span class="vc-ord">em ordem de vencimento</span></div>`:'';
   },
   itemVenda(v){
     /* fiado tem 3 estados: nada recebido, PARCIAL, e quitado */
@@ -2319,12 +2720,19 @@ const Tela = {
     const icoData='<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
     const icoCli='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
     const extras=[descontoDe(v) ? 'desconto '+textoDesconto(v) : null, parc || null].filter(Boolean);
+    /* fiado com data: a proxima parcela e o prazo dela, na cor da urgencia */
+    const pv = (ehFiado && falta>0) ? Venda.proximoVenc(v) : null;
+    const linhaVenc = pv ? (()=>{ const pz=prazoDe(pv.dias);
+      const qual = pv.n>1 ? (pv.i+1)+'ª de '+pv.n : 'pagamento';
+      const mais = pv.nAtras>1 ? ' · '+pv.nAtras+' atrasadas' : '';
+      return `<div class="v-venc ${pz.cls}">${esc(qual)} · ${esc(dataCurta(pv.data))} · <b>${esc(pz.txt)}</b>${esc(mais)}</div>`; })() : '';
     return `<div class="venda-bloco">
       <div class="venda-topo">
         <div class="info">
           <div class="t">${esc(v.itens.map(i=>i.nome+(i.qtd>1?' x'+i.qtd:'')).join(', '))}</div>
           <div class="v-meta"><span>${icoData}${esc(dataBR(v.data))}</span>${v.cliente?`<span>${icoCli}${esc(v.cliente)}</span>`:''}</div>
           ${extras.length?`<div class="v-extra">${esc(extras.join(' · '))}</div>`:''}
+          ${linhaVenc}
           ${dinheiro}
         </div>
         <div class="venda-valor"><div class="vv">${rs(v.total)}</div>${badge}</div>
@@ -2332,6 +2740,7 @@ const Tela = {
       ${falta>0?`<div class="venda-acoes">
         <button class="va principal grande" onclick="Venda.telaReceber(${idn(v.id)})">receber</button>
         <button class="va cobrar grande" onclick="Partes.cobrar(${idn(v.id)})">cobrar</button>
+        <button class="va grande" onclick="Venda.telaDatas(${idn(v.id)})">parcelas</button>
       </div>`:''}
       <div class="venda-acoes">
         ${ehFiado?`<button class="va" onclick="Venda.addNaConta(${idn(v.id)})">adicionar</button>`:''}
@@ -2342,11 +2751,20 @@ const Tela = {
   },
   telaVendas(){
     let vs=[...D.dados.vendas];
-    if(this.filtroVendas==='fiado') vs=vs.filter(v=>v.pgto==='fiado'&&Venda.saldo(v)>0);
+    let topo='';
+    if(this.filtroVendas==='fiado'){
+      /* fiado pendente em ordem de cobranca: atrasada primeiro, depois a que vence
+         antes; o fiado sem data vai pro fim, do maior saldo pro menor */
+      vs=vs.filter(v=>v.pgto==='fiado'&&Venda.saldo(v)>0)
+        .map(v=>{ const p=Venda.proximoVenc(v); return {v, k:p?p.dias:1e9, s:Venda.saldo(v)}; })
+        .sort((a,b)=>a.k-b.k || b.s-a.s).map(x=>x.v);
+      topo=this.resumoVenc();
+    }
     const f=(x,l)=>`<button class="${this.filtroVendas===x?'on':''}" onclick="Tela.filtroVendas='${x}';Tela.render()">${l}</button>`;
     const fiadoTotal=D.dados.vendas.filter(v=>v.pgto==='fiado').reduce((s,v)=>s+Venda.saldo(v),0);
     const pg=paginar(vs, this.pagVendas);
     return `<div class="filtros">${f('todas','todas ('+D.dados.vendas.length+')')}${f('fiado','fiado pendente'+(fiadoTotal?' ('+rs(fiadoTotal)+')':''))}</div>
+      ${topo}
       <div class="card">${pg.itens.length?pg.itens.map(v=>this.itemVenda(v)).join(''):'<div class="vazio">Nada por aqui ainda.</div>'}</div>
       ${barraPag(pg,'Tela.irPagVendas')}`;
   },
