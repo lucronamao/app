@@ -607,14 +607,50 @@ const D = {
   dados: null,
   novo(){ return {v:1, config:{loja:'', criadoEm:hoje(), ultimoBackup:null, vendasDesdeBackup:0, wizardOk:false},
            produtos:[], vendas:[], despesas:[], seq:1}; },
-  carregar(){ try{ this.dados = JSON.parse(localStorage.getItem(CHAVE)) || this.novo(); }
-              catch(e){ this.dados = this.novo(); } },
-  /* Celular sem espaco (o localStorage tem uns 5 MB, dividido com fotos e logo):
-     antes o erro parava o fluxo no meio, sem aviso, e a venda sumia ao reabrir.
-     Agora avisa alto e por mais tempo, e devolve false (26/10/2026). */
-  salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(this.dados)); return true; }
-    catch(e){ toast('Não deu pra salvar: o celular ficou sem espaço. Toque em backup lá em cima agora e libere espaço no celular.'); clearTimeout(toastTimer);
-      toastTimer=setTimeout(()=>{ document.getElementById('toast').className='toast'; },9000); return false; } },
+  /* o ultimo texto que ficou guardado: e pra ele que gravar() volta quando falha */
+  _ultimo: null,
+  carregar(){
+    if(this._ultimo){ try{ this.dados=JSON.parse(this._ultimo); return; }catch(e){} }
+    try{ this._ultimo=localStorage.getItem(CHAVE); this.dados = JSON.parse(this._ultimo) || this.novo(); }
+    catch(e){ this.dados = this.novo(); } },
+  /* ===== SEM ESPACO COM 110 GB LIVRES (10/12/2026) =====
+     Caso real: cliente com 110 GB livres no iPhone recebia "o celular ficou sem
+     espaco", pagou iCloud de 2 TB e o erro voltou. A causa: o localStorage tem um
+     teto FIXO de uns 5 MB por site, dividido entre Controle, Catalogo (fotos),
+     Cobrar (logo e foto da arte) e Clientes. Espaco livre e iCloud nao mudam esse
+     teto. Conserto: as vendas passam a ser guardadas tambem no IndexedDB (o Cofre),
+     cujo teto e o disco do aparelho. O localStorage segue como copia, porque o
+     Catalogo, o Cobrar e o Clientes leem as vendas de la. Se o localStorage
+     encher, a venda fica guardada no Cofre e o app segue sem erro; o aviso so
+     aparece se os DOIS falharem. Na abertura, vale o mais novo dos dois (_rev). */
+  /* _revMax: o maior _rev ja visto. Restaurar um backup troca D.dados inteiro (sem
+     _rev); sem isto a versao restaurada nasceria "mais velha" que o Cofre e perderia */
+  _revMax: 0,
+  salvar(){
+    const antes=this.dados._rev;
+    this.dados._rev=Math.max(this.dados._rev||0, this._revMax)+1;
+    let txt; try{ txt=JSON.stringify(this.dados); }catch(e){ this.dados._rev=antes; this.avisoFalha(); return false; }
+    let ls=true; try{ localStorage.setItem(CHAVE, txt); }catch(e){ ls=false; }
+    if(!ls && !Cofre.db){ this.dados._rev=antes; this.avisoFalha(); return false; }
+    if(Cofre.db) Cofre.gravar(CHAVE, txt).then(ok=>{ if(!ok && !ls) this.avisoFalha(); });
+    this._revMax=this.dados._rev; this.copiaVelha=!ls;
+    this._ultimo=txt; return true; },
+  avisoFalha(){ toast('Não deu pra salvar a venda. Toque em backup lá em cima agora, feche o app e abra de novo.'); clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>{ document.getElementById('toast').className='toast'; },12000); },
+  /* na abertura: se o Cofre tem versao mais nova que o localStorage (porque o
+     localStorage encheu), ela vence; se o Cofre esta vazio, recebe a copia atual */
+  sincronizar(){ return Cofre.abrir().then(db=>{ if(!db) return;
+    return Cofre.ler(CHAVE).then(txt=>{
+      let doCofre=null; try{ doCofre=JSON.parse(txt); }catch(e){}
+      this._revMax=Math.max(this._revMax, this.dados._rev||0, (doCofre&&doCofre._rev)||0);
+      if(doCofre && (doCofre._rev||0) > (this.dados._rev||0)){
+        this.dados=doCofre; this._ultimo=txt; this.copiaVelha=true;
+        /* tenta deixar a copia do localStorage em dia pros outros apps */
+        try{ localStorage.setItem(CHAVE, txt); this.copiaVelha=false; }catch(e){}
+        Tela.render(); }
+      else if(!doCofre || (doCofre._rev||0) < (this.dados._rev||0) || !txt){
+        Cofre.gravar(CHAVE, JSON.stringify(this.dados)); }
+    }); }).catch(()=>{}); },
   /* ===== SALVOU OU DESFEZ (03/11/2026) =====
      Achado de QA: com o celular sem espaco, salvar() avisava, mas a tela seguia como
      se tivesse dado certo ("Venda registrada!" por cima do aviso) e a venda sumia ao
@@ -623,6 +659,30 @@ const D = {
      chamou nao fecha a tela nem anuncia sucesso. */
   gravar(){ if(this.salvar()) return true; this.carregar(); return false; },
   id(){ return this.dados.seq++; }
+};
+/* O Cofre: IndexedDB com uma loja chave-valor. Teto = disco do aparelho, nao os
+   5 MB do localStorage. Mesmo cuidado do FotosDB do Catalogo: o Safari ja travou o
+   open() sem responder, entao 4s e segue sem Cofre (o app volta ao jeito antigo). */
+const Cofre = {
+  db:null,
+  abrir(){
+    if(this._p) return this._p;
+    return this._p = new Promise(r=>{
+      const t=setTimeout(()=>r(null),4000);
+      try{ const q=indexedDB.open('lucronamao_cofre',1);
+        q.onupgradeneeded=()=>q.result.createObjectStore('kv');
+        q.onsuccess=()=>{ clearTimeout(t); this.db=q.result; r(q.result); };
+        q.onerror=()=>{ clearTimeout(t); r(null); };
+      }catch(e){ clearTimeout(t); r(null); }
+    }); },
+  ler(k){ return this.abrir().then(db=>new Promise(r=>{ if(!db) return r(null);
+    try{ const q=db.transaction('kv','readonly').objectStore('kv').get(k);
+      q.onsuccess=()=>r(q.result==null?null:q.result); q.onerror=()=>r(null);
+    }catch(e){ r(null); } })); },
+  gravar(k,v){ return this.abrir().then(db=>new Promise(r=>{ if(!db) return r(false);
+    try{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k);
+      tx.oncomplete=()=>r(true); tx.onerror=tx.onabort=()=>r(false);
+    }catch(e){ r(false); } })); }
 };
 /* ===== O DIA E O DO CELULAR DELA (16/10/2026) =====
    Antes era new Date().toISOString(), que da o dia em Londres (UTC). No horario de
@@ -2946,15 +3006,75 @@ const Tela = {
         <label for="cfgLoja">nome da lojinha (sai no recibo)</label>
         <input id="cfgLoja" value="${escA(c.loja)}" onchange="D.dados.config.loja=this.value.trim();D.gravar();Tela.render()">
       </div>
+      ${Memoria.card()}
       `;
   }
+};
+
+/* ===== MEMORIA DO APP (10/12/2026) =====
+   Mostra quanto cada parte ocupa da memoria do navegador pra este site, que e
+   dividida entre Controle, Cobrar, Catalogo e Clientes. No app instalado do
+   iPhone essa memoria e separada da do Safari, por isso a medicao mora DENTRO do
+   app, e nao so no diagnostico (que ela abriria pelo Safari e veria outra memoria).
+   O tamanho e em caracteres: e assim que o navegador conta o limite, aprox. 5 MB. */
+const Memoria = {
+  LIMITE: 5*1024*1024,
+  NOMES: {
+    lucronamao_v1:'vendas, estoque e despesas',
+    lucronamao_catalogo:'catálogo (fotos dos produtos)',
+    lucronamao_precos:'preços do catálogo',
+    lucronamao_divulga:'Cobrar na Mão (logo e dados)',
+    lucronamao_arte:'arte de venda (foto)',
+    lucronamao_clientes:'clientes',
+    lucronamao_cobrancas:'cobranças'
+  },
+  medir(){
+    const itens=[]; let total=0;
+    try{ for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i); const v=localStorage.getItem(k)||'';
+      const t=k.length+v.length; total+=t;
+      itens.push({k, nome:this.NOMES[k]||(k.indexOf('lucronamao_')===0?'ajustes do app':'outro app deste site'), t}); } }catch(e){}
+    itens.sort((a,b)=>b.t-a.t);
+    return {itens, total, pct:Math.min(100,Math.round(total/this.LIMITE*100))};
+  },
+  tam(t){ return t>=1024*1024 ? (t/1024/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB'
+               : Math.max(1,Math.round(t/1024))+' KB'; },
+  card(){
+    const m=this.medir();
+    const cor=m.pct>=85?'var(--vermelho,#c0392b)':m.pct>=60?'var(--ambar,#b7791f)':'var(--vinho)';
+    /* junta os "ajustes" pequenos numa linha so */
+    const grupos={}; m.itens.forEach(x=>{ grupos[x.nome]=(grupos[x.nome]||0)+x.t; });
+    const linhas=Object.keys(grupos).map(n=>({n,t:grupos[n]})).sort((a,b)=>b.t-a.t).slice(0,6)
+      .map(x=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--linha,#eee)"><span>${esc(x.n)}</span><b style="white-space:nowrap">${this.tam(x.t)}</b></div>`).join('');
+    return `<div class="card"><h2>memória do app</h2>
+      <p style="font-size:14px;line-height:1.55;color:var(--cinza)">Suas vendas ficam guardadas no espaço do celular.
+        Fotos, logo e ajustes usam uma memória à parte de uns 5 MB, que <b>não aumenta</b> com espaço livre nem com iCloud.</p>
+      ${D.copiaVelha?'<p style="font-size:13px;color:var(--ambar,#b7791f)">Essa memória encheu: suas vendas estão salvas, mas o Catálogo, o Cobrar e o Clientes podem mostrar números antigos até ela ter espaço de novo.</p>':''}
+      <div style="height:10px;border-radius:6px;background:var(--rose-2,#f3e4ea);overflow:hidden;margin:10px 0 6px">
+        <div style="height:100%;width:${m.pct}%;background:${cor}"></div></div>
+      <p style="font-size:13px;margin-bottom:8px">usada: <b>${m.pct}%</b> (${this.tam(m.total)} de 5 MB)</p>
+      ${linhas}
+      <button class="btn sec" style="margin-top:12px" onclick="Memoria.copiar()">Copiar pra enviar ao suporte</button>
+    </div>`;
+  },
+  copiar(){
+    const m=this.medir();
+    const t='Memória do app: '+m.pct+'% ('+this.tam(m.total)+')\n'+m.itens.map(x=>x.k+': '+this.tam(x.t)).join('\n')
+      +'\nvendas: '+D.dados.vendas.length+' · produtos: '+D.dados.produtos.length+'\n'+navigator.userAgent;
+    const ok=()=>toast('Copiado! Cole na conversa com o suporte.');
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,()=>this.mostrar(t));
+    else this.mostrar(t);
+  },
+  mostrar(t){ Modal.abrir(`<h3>Memória do app</h3><textarea readonly style="width:100%;height:220px;font-size:12px">${esc(t)}</textarea>
+    <button class="btn" onclick="Modal.fechar()">Fechar</button>`); }
 };
 
 
 
 
 /* ============ INICIALIZAÇÃO ============ */
-D.carregar();
+D.carregar(); D._revMax=D.dados._rev||0;
+D.sincronizar();
 document.querySelectorAll('#navBar button').forEach(b=>b.addEventListener('click',()=>Tela.ir(b.dataset.tela)));
 Tela.render();
 if(!D.dados.config.wizardOk) Wizard.passo1();

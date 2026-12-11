@@ -324,7 +324,7 @@ const Ficha={
       c={id:obj.seq++, nome, whats, niver, obs, criadoEm:new Date().toISOString()};
       obj.lista.push(c);
     }
-    if(!L.salvarClientes(obj)){ toast('Não deu pra salvar: o celular ficou sem espaço.'); return; }
+    if(!L.salvarClientes(obj)){ toast('Não deu pra salvar: a memória do app encheu (não é o espaço do celular). Veja em Controle > Mais > memória do app.'); return; }
     toast(T.salvo); Lista.render(); this.abrir(c.id);
   },
   apagar(id){ const c=L.clientePorId(id); if(!c) return;

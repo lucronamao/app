@@ -678,7 +678,7 @@ const Catalogo = {
   salvar(quieto){
     if(this.noBanco) this.cfg.fotos={};
     try{ localStorage.setItem(this.chave, JSON.stringify(this.cfg)); return true; }
-    catch(e){ if(!quieto) toastP('O celular está sem espaço pra guardar o catálogo'); return false; } },
+    catch(e){ if(!quieto) toastP('A memória do app encheu (não é o espaço do celular). Veja em Controle > Mais > memória do app.'); return false; } },
 
   /* uma vez por abertura: le o banco e muda pra la as fotos que estao no localStorage */
   prepararFotos(){
@@ -723,7 +723,7 @@ const Catalogo = {
   perfilChave:'lucronamao_divulga',
   lerPerfilBruto(){ try{ return JSON.parse(localStorage.getItem(this.perfilChave))||{}; }catch(e){ return {}; } },
   gravarPerfil(d){ try{ localStorage.setItem(this.perfilChave, JSON.stringify(d)); return true; }
-    catch(e){ toastP('O celular não tem espaço pra guardar a logo'); return false; } },
+    catch(e){ toastP('A memória do app encheu, a logo não foi salva. Veja em Controle > Mais > memória do app.'); return false; } },
   salvarPerfil(){
     const d=this.lerPerfilBruto();
     d.nome =(document.getElementById('catLoja').value||'').trim();
@@ -837,7 +837,7 @@ const Catalogo = {
       else {
         if(antes) this.fotos[k]=antes; else delete this.fotos[k];
         toastP(this.noBanco ? 'Não consegui guardar a foto. Feche o app, abra de novo e tente outra vez.'
-                            : 'O celular não tem espaço pra mais fotos');
+                            : 'A memória do app encheu, a foto não foi salva. Veja em Controle > Mais > memória do app.');
       }
       this.render(); this.desenhar(); }); },
 
