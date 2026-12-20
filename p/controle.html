@@ -342,6 +342,14 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;st
 .mes-nav .m{font-weight:800;font-size:16px}
 .mes-nav button{background:var(--rose);color:var(--vinho);width:44px;height:44px;font-size:18px;font-weight:800}
 .oculto{display:none!important}
+.busca-vendas{position:relative;margin-bottom:10px}
+.busca-vendas input{margin-top:0;padding:12px 46px 12px 40px;border-color:var(--linha);background:#fff}
+.busca-vendas input:focus{border-color:var(--vinho)}
+.busca-vendas input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.busca-vendas .bv-lupa{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;stroke:var(--cinza);fill:none;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.busca-vendas .bv-limpar{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--cinza);font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.busca-vendas .bv-limpar[hidden]{display:none}
+.busca-conta{font-size:13px;color:var(--cinza);font-weight:600;margin:0 2px 8px}
 .filtros{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
 .filtros button{padding:7px 13px;background:#fff;border:1.5px solid var(--linha);color:var(--cinza);font-size:13.5px;font-weight:600;white-space:nowrap}
 .filtros button.on{background:var(--vinho);color:#fff;border-color:var(--vinho)}
@@ -2698,7 +2706,7 @@ document.addEventListener('ativacao-produtos',()=>{
 
 /* ============ TELAS ============ */
 const Tela = {
-  atual:'vender', mesResumo:mesDe(hoje()), filtroVendas:'todas',
+  atual:'vender', mesResumo:mesDe(hoje()), filtroVendas:'todas', buscaVendas:'',
   buscaEstoque:'', filtroEstoque:'', pagEstoque:1, pagVendas:1,
   ir(t){ this.atual=t; this.pagVendas=1; this.pagEstoque=1; document.querySelectorAll('#navBar button').forEach(b=>b.classList.toggle('on',b.dataset.tela===t)); this.render(); },
   backupRapido(){ Backup.compartilhar(); },
@@ -2858,7 +2866,14 @@ const Tela = {
         <button class="va perigo" onclick="Venda.excluir(${idn(v.id)})">excluir</button>
       </div></div>`;
   },
-  telaVendas(){
+  /* ===== BUSCA NAS VENDAS E NO FIADO (20/12/2026) =====
+     Pedido do Vini: campo de pesquisa em cima da aba Vendas (que tem os filtros
+     "todas" e "fiado pendente"), pra achar pelo nome da cliente ou pelo produto.
+     Igual a busca do estoque: a letra repinta so a lista (#vendasLista), o campo
+     fica o mesmo, senao o teclado do celular fecha e abre a cada letra.
+     Nao diferencia maiuscula nem acento ("patricia" acha "Patrícia"). */
+  normalBusca(s){ return String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); },
+  vendasDaAba(){
     let vs=[...D.dados.vendas];
     let topo='';
     if(this.filtroVendas==='fiado'){
@@ -2869,13 +2884,48 @@ const Tela = {
         .sort((a,b)=>a.k-b.k || b.s-a.s).map(x=>x.v);
       topo=this.resumoVenc();
     }
-    const f=(x,l)=>`<button class="${this.filtroVendas===x?'on':''}" onclick="Tela.filtroVendas='${x}';Tela.render()">${l}</button>`;
-    const fiadoTotal=D.dados.vendas.filter(v=>v.pgto==='fiado').reduce((s,v)=>s+Venda.saldo(v),0);
+    return {vs, topo};
+  },
+  vendasListaHTML(){
+    const aba=this.vendasDaAba();
+    let vs=aba.vs;
+    const termo=this.normalBusca(this.buscaVendas);
+    const buscando=!!termo;
+    /* todas as palavras digitadas precisam aparecer (nome da cliente, produto ou observacao) */
+    if(buscando){ const partes=termo.split(/\s+/);
+      vs=vs.filter(v=>{ const alvo=this.normalBusca([v.cliente||''].concat((v.itens||[]).map(i=>i.nome||''), [v.obs||'', v.observacao||'']).join(' | '));
+        return partes.every(t=>alvo.includes(t)); }); }
+    const topo=buscando?'':aba.topo;
     const pg=paginar(vs, this.pagVendas);
-    return `<div class="filtros">${f('todas','todas ('+D.dados.vendas.length+')')}${f('fiado','fiado pendente'+(fiadoTotal?' ('+rs(fiadoTotal)+')':''))}</div>
-      ${topo}
-      <div class="card">${pg.itens.length?pg.itens.map(v=>this.itemVenda(v)).join(''):'<div class="vazio">Nada por aqui ainda.</div>'}</div>
+    const ehFiado=this.filtroVendas==='fiado';
+    let vazio='Nada por aqui ainda.';
+    if(buscando) vazio=`<b>Nada encontrado para "${esc(String(this.buscaVendas).trim())}".</b><br>${ehFiado?'Nenhum fiado pendente':'Nenhuma venda'} com esse nome de cliente ou produto.<br><button type="button" class="btn sec mini" style="margin-top:12px" onclick="Tela.limparBuscaVendas()">limpar busca</button>`;
+    const conta=buscando&&pg.total?`<div class="busca-conta">${pg.total} ${ehFiado?(pg.total===1?'fiado encontrado':'fiados encontrados'):(pg.total===1?'venda encontrada':'vendas encontradas')}</div>`:'';
+    return `${topo}${conta}
+      <div class="card">${pg.itens.length?pg.itens.map(v=>this.itemVenda(v)).join(''):`<div class="vazio">${vazio}</div>`}</div>
       ${barraPag(pg,'Tela.irPagVendas')}`;
+  },
+  buscarVendas(v){ this.buscaVendas=v; this.pagVendas=1; this.pintarVendas();
+    const x=document.getElementById('limparBuscaVendas'); if(x) x.hidden=!v; },
+  limparBuscaVendas(){ this.buscaVendas=''; this.pagVendas=1;
+    const i=document.getElementById('buscaVendas'); if(i){ i.value=''; i.focus({preventScroll:true}); }
+    const x=document.getElementById('limparBuscaVendas'); if(x) x.hidden=true;
+    this.pintarVendas(); },
+  pintarVendas(){ const el=document.getElementById('vendasLista');
+    if(!el){ this.render(); return; }
+    el.innerHTML=this.vendasListaHTML(); },
+  telaVendas(){
+    const f=(x,l)=>`<button class="${this.filtroVendas===x?'on':''}" onclick="Tela.filtroVendas='${x}';Tela.pagVendas=1;Tela.render()">${l}</button>`;
+    const fiadoTotal=D.dados.vendas.filter(v=>v.pgto==='fiado').reduce((s,v)=>s+Venda.saldo(v),0);
+    const b=this.buscaVendas||'';
+    return `<div class="busca-vendas">
+        <svg class="bv-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="buscaVendas" type="search" enterkeyhint="search" placeholder="Buscar cliente ou produto" aria-label="Buscar cliente ou produto" value="${escA(b)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+          oninput="Tela.buscarVendas(this.value)">
+        <button type="button" id="limparBuscaVendas" class="bv-limpar" onclick="Tela.limparBuscaVendas()" aria-label="Limpar busca" ${b?'':'hidden'}>&times;</button>
+      </div>
+      <div class="filtros">${f('todas','todas ('+D.dados.vendas.length+')')}${f('fiado','fiado pendente'+(fiadoTotal?' ('+rs(fiadoTotal)+')':''))}</div>
+      <div id="vendasLista">${this.vendasListaHTML()}</div>`;
   },
   /* ===== A BUSCA DO ESTOQUE NAO RECRIA O CAMPO (08/11/2026) =====
      Bug relatado por cliente: "quando vou pesquisar um produto, o menu fica descendo e
