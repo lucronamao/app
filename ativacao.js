@@ -99,9 +99,30 @@
   function publicar() {
     var a = window.Ativacao || (window.Ativacao = {});
     a.estado = st.estado; a.email = st.email || null; a.produtos = st.p || null;
+    a.leitor = st.leitor === true;   /* Leitor de Código de Barras (01/01/2027) */
+  }
+  /* ===== LEITOR DE CÓDIGO DE BARRAS (01/01/2027) =====
+     O leitor é uma função extra paga dentro do Controle. Ele fica liberado quando
+     o painel manda `leitor: true` ou quando a lista de produtos do e-mail (`p`)
+     traz o produto do leitor. A resposta fica guardada em `st.leitor`, junto do
+     resto da ativação (e no espelho do Cache Storage). Resposta sem a lista e sem
+     o campo não muda o que já estava guardado. Reembolso tira o leitor junto. */
+  var ultimoLeitor = null;
+  var PRODUTO_LEITOR = /leitor|c[oó]digo de barras/i;
+  function lerLeitor(j, p) {
+    if (j && typeof j.leitor === 'boolean') return j.leitor;
+    if (Array.isArray(p)) return p.some(function (n) { return PRODUTO_LEITOR.test(n); });
+    return null;
+  }
+  function comLeitor(novo) {
+    if (novo && novo.estado === 'ativo') {
+      if (ultimoLeitor !== null) novo.leitor = ultimoLeitor;
+      else if (st && st.leitor === true && (!st.email || !novo.email || st.email === novo.email)) novo.leitor = true;
+    }
+    return novo;
   }
   function gravar(novo) {
-    st = novo;
+    st = comLeitor(novo);
     publicar();
     try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) {}
     espelhar(st);
@@ -158,6 +179,7 @@
       .then(function (r) { return r.json(); })
       .then(function (j) {
         ultimoP = (j && Array.isArray(j.p)) ? j.p.map(String) : null;
+        ultimoLeitor = lerLeitor(j, ultimoP);
         return (j && /^(ok|reembolsado|nao_achei)$/.test(j.s)) ? j.s : 'erro';
       })
       .catch(function () { return 'erro'; })

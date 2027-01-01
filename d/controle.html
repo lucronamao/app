@@ -24,6 +24,8 @@ try{var K='lucronamao_ativacao';if(!localStorage.getItem(K)){var u=0;for(var i=0
      e sem a lista de clientes na venda -->
 <script src="../liberado.js"></script>
 <script src="../lojinha.js"></script>
+<!-- leitor de código de barras (01/01/2027): função extra paga dentro do Controle -->
+<script src="../leitor.js"></script>
 <style>
 :root{
   --vinho:#8e2757; --vinho-escuro:#6d1d43; --rose:#f6e7ee; --rose-2:#fdf4f8;
@@ -995,8 +997,10 @@ const Backup = {
     L.push('gerado em;'+new Date().toLocaleString('pt-BR'));
     L.push('');
     L.push('#PRODUTOS');
-    L.push('id;nome;custo;preco;estoque');
-    D.dados.produtos.forEach(p=>L.push([p.id,s(p.nome),n(p.custo),n(p.preco),p.qtd].join(';')));
+    /* codigo_barras entrou em 01/01/2027, no fim: o código do Leitor de Código de Barras.
+       Backup antigo não tem a coluna, e o produto volta sem código */
+    L.push('id;nome;custo;preco;estoque;codigo_barras');
+    D.dados.produtos.forEach(p=>L.push([p.id,s(p.nome),n(p.custo),n(p.preco),p.qtd,s(p.codigoBarras||'')].join(';')));
     L.push('');
     L.push('#VENDAS');
     /* coluna 'parcelas' entrou em 14/09/2026, no fim da linha: backup gerado antes
@@ -1132,7 +1136,10 @@ const Backup = {
     (Array.isArray(d.produtos)?d.produtos:[]).forEach(p=>{
       const id=p?int(p.id):null;
       if(id===null || id<0){ fora++; return; }
-      out.produtos.push({id, nome:tx(p.nome), custo:nr(p.custo), preco:nr(p.preco), qtd:int(p.qtd)||0}); });
+      const np={id, nome:tx(p.nome), custo:nr(p.custo), preco:nr(p.preco), qtd:int(p.qtd)||0};
+      const cb=typeof p.codigoBarras==='string'||typeof p.codigoBarras==='number' ? String(p.codigoBarras).replace(/\s+/g,'').slice(0,64) : '';
+      if(cb) np.codigoBarras=cb;
+      out.produtos.push(np); });
     (Array.isArray(d.vendas)?d.vendas:[]).forEach(v=>{
       const id=v?int(v.id):null, data=v?dia(v.data):null, pgto=v?pg(v.pgto):null;
       const itens=(v&&Array.isArray(v.itens)?v.itens:[]).filter(i=>i&&typeof i==='object').map(i=>({
@@ -1206,8 +1213,12 @@ const Backup = {
       if(l.startsWith('#')){ sec=l.trim(); continue; }
       const c2=cols(l);
       if(sec==='' && l.startsWith('loja;')) d.config.loja=uns(c2[1]);
-      if(sec==='#PRODUTOS' && c2[0]!=='id')
-        d.produtos.push({id:parseInt(c2[0])||0,nome:uns(c2[1]),custo:num2(c2[2]),preco:num2(c2[3]),qtd:parseInt(c2[4])||0});
+      if(sec==='#PRODUTOS' && c2[0]!=='id'){
+        const pr={id:parseInt(c2[0])||0,nome:uns(c2[1]),custo:num2(c2[2]),preco:num2(c2[3]),qtd:parseInt(c2[4])||0};
+        /* coluna 5 (codigo_barras) só existe do backup de 01/01/2027 em diante */
+        const cb=c2.length>5?uns(c2[5]).replace(/\s+/g,'').slice(0,64):'';
+        if(cb) pr.codigoBarras=cb;
+        d.produtos.push(pr);}
       if(sec==='#VENDAS' && c2[0]!=='venda'){
         const id=parseInt(c2[0])||0;
         if(!vendasMap[id]) vendasMap[id]={id,data:c2[1],criadaEm:c2[1],itens:[],pgto:c2[7],
@@ -1347,7 +1358,8 @@ const Venda = {
     const n=this.nItens();
     const naConta=!!this._addVenda;
     if(this._editVenda){
-      Modal.abrir(`<div class="passo">adicionar produto à venda</div>${busca}
+      const leitorBtn = typeof Leitor!=='undefined' ? Leitor.botaoVenda() : '';
+      Modal.abrir(`<div class="passo">adicionar produto à venda</div>${leitorBtn}${busca}
       <div id="vendaLista">${this.listaHTML()}</div>
       <button class="btn sec" style="margin-top:10px" onclick="Venda.telaEditar()">Voltar para a venda</button>`);
       return; }
@@ -1357,13 +1369,14 @@ const Venda = {
     const passo = naConta
       ? (n>0?'toque em outro produto que ela levou':'o que mais ela está levando?')
       : (n>0?'adicionar outro produto · toque nele':'passo 1 de 4 · toque no produto');
-    Modal.abrir(`<div class="passo">${passo}</div>${busca}
+    Modal.abrir(`<div class="passo">${passo}</div>${typeof Leitor!=='undefined'?Leitor.botaoVenda():''}${busca}
       <div id="vendaLista">${this.listaHTML()}</div>${voltar}`);
   },
   /* a lista de produtos (filtrada pela busca) e a paginacao */
   listaHTML(){
     let ps=[...D.dados.produtos].sort((a,b)=>a.nome.localeCompare(b.nome));
-    if(this.busca) ps=ps.filter(p=>p.nome.toLowerCase().includes(this.busca.toLowerCase()));
+    if(this.busca) ps=ps.filter(p=>p.nome.toLowerCase().includes(this.busca.toLowerCase())
+      || (typeof Leitor!=='undefined' && Leitor.bateBusca(p, this.busca)));
     const pg=paginar(ps, this.pag);
     const lista = pg.itens.map(p=>{
       const d=this.dispon(p.id);
@@ -2471,6 +2484,7 @@ const Produto = {
   form(id){ const p=id?D.dados.produtos.find(x=>x.id===id):null;
     Modal.abrir(`<h3>${p?'Editar':'Novo'} produto</h3>
       <label for="pNome">nome do produto</label><input id="pNome" value="${p?escA(p.nome):''}" placeholder="ex: Blusa canelada P">
+      ${typeof Leitor!=='undefined'?Leitor.campoProduto(p, p?p.id:''):''}
       <div class="linha2">
         <div><label for="pCusto">quanto VOCÊ pagou (custo)</label><input id="pCusto" data-moeda inputmode="numeric" value="${p?fmtMoeda(p.custo):''}" placeholder="R$ 0,00"></div>
         <div><label for="pPreco">preço de venda</label><input id="pPreco" data-moeda inputmode="numeric" value="${p?fmtMoeda(p.preco):''}" placeholder="R$ 0,00"></div>
@@ -2524,12 +2538,17 @@ const Produto = {
     let qtd=Math.max(0,Math.round(num(document.getElementById('pQtd').value)));
     if(!nome){ toast('Dá um nome pro produto'); return; }
     if(preco<=0){ toast('Coloca o preço de venda'); return; }
+    if(typeof Leitor!=='undefined' && !Leitor.validarForm(id)) return;
+    const codigoLido=typeof Leitor!=='undefined' ? Leitor.codigoDoForm(id) : '';
     const k=id ? this.entradaCalc() : null;
     if(k && k.chegou && !(k.cNovo>0)){ toast('Coloca quanto você pagou em cada peça que chegou'); return; }
     let cFinal=custo;
     if(k && k.chegou){ qtd=k.qtd; cFinal=k.custo; }
-    if(id){ const p=D.dados.produtos.find(x=>x.id===id); Object.assign(p,{nome,custo:cFinal,preco,qtd}); }
-    else D.dados.produtos.push({id:D.id(),nome,custo:cFinal,preco,qtd});
+    if(id){ const p=D.dados.produtos.find(x=>x.id===id); Object.assign(p,{nome,custo:cFinal,preco,qtd});
+      if(typeof Leitor!=='undefined') Leitor.aplicarNoProduto(p, codigoLido); }
+    else { const np={id:D.id(),nome,custo:cFinal,preco,qtd};
+      if(typeof Leitor!=='undefined') Leitor.aplicarNoProduto(np, codigoLido);
+      D.dados.produtos.push(np); }
     if(!D.gravar()) return;
     Modal.fechar(); Tela.render();
     toast(k && k.chegou ? 'Entraram '+k.chegou+' peças · agora são '+qtd : (id?'Produto atualizado ✓':'Produto cadastrado ✓'), !!(k && k.chegou)); },
@@ -2949,7 +2968,8 @@ const Tela = {
        ao que esta parado, e o total que ela pôs em mercadoria, que e o numero que ela
        procura em "investido". Antes a tela so mostrava o parado, que cai a cada venda. */
     const jaVendido=Math.round(D.dados.vendas.reduce((s,v)=>s+(v.itens||[]).reduce((a,i)=>a+(Number(i.custo)||0)*(Number(i.qtd)||0),0),0)*100)/100;
-    if(this.buscaEstoque) ps=ps.filter(p=>p.nome.toLowerCase().includes(this.buscaEstoque.toLowerCase()));
+    if(this.buscaEstoque) ps=ps.filter(p=>p.nome.toLowerCase().includes(this.buscaEstoque.toLowerCase())
+      || (typeof Leitor!=='undefined' && Leitor.bateBusca(p, this.buscaEstoque)));
     if(this.filtroEstoque==='acabando') ps=ps.filter(p=>p.qtd>0&&p.qtd<=2);
     if(this.filtroEstoque==='acabou') ps=ps.filter(p=>p.qtd<=0);
     return {ps, investido, emVenda, lucro:emVenda-investido, total, jaVendido};
