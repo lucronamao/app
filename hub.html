@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://painel.labofertas.com http://localhost:3100; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#8e2757">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -1156,6 +1157,7 @@ Instalar.init();
 
     /* a pagina NAO sabe: pergunta ao SW */
     navigator.serviceWorker.addEventListener('message', function(ev){
+      if(ev.origin && ev.origin !== location.origin) return;
       var d = ev.data || {};
       if(d.tipo !== 'nivel' || !Array.isArray(d.itens) || !d.itens.length) return;
       var ch = chaveDe(d.itens);
@@ -1222,6 +1224,7 @@ Instalar.init();
       navigator.serviceWorker.ready.then(function(reg){
         if(!reg.active) return;
         navigator.serviceWorker.addEventListener('message', function(ev){
+          if(ev.origin && ev.origin !== location.origin) return;
           var d = ev.data || {};
           if(d.tipo !== 'nivel' || !Array.isArray(d.itens) || !d.itens.length) return;
           var i = d.itens, c = i.indexOf('controle')>=0, dv = i.indexOf('divulga')>=0, p = i.indexOf('preco')>=0;

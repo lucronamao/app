@@ -31,8 +31,8 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  /* código guardado: sem espaços nas pontas, sem espaço no meio */
-  function limpar(c) { return String(c == null ? '' : c).replace(/\s+/g, '').slice(0, 64); }
+  /* código guardado: só caracteres válidos de código de barras (EAN/UPC/Code39/Code128), até 64 chars */
+  function limpar(c) { return String(c == null ? '' : c).replace(/\s+/g, '').replace(/[^0-9A-Za-z\-_.\/+$%]/g, '').slice(0, 64); }
   /* pra comparar: UPC-A (12 dígitos) e o mesmo código lido como EAN-13 (com 0 na frente) batem */
   function chave(c) {
     var s = limpar(c).toUpperCase();
@@ -264,20 +264,32 @@
     try { toast(outro ? 'Código lido, mas já está em outro produto' : 'Código lido: ' + limpar(cod)); } catch (e) {}
   }
 
+  var ultimoCodigoNaoAchado = '';
   function recebeuNaVenda(cod) {
-    var p = acharPorCodigo(cod);
+    var limpo = limpar(cod);
+    if (!limpo) { try { toast('Código de barras inválido'); } catch (e) {} return; }
+    var p = acharPorCodigo(limpo);
     if (p) {
       try { Venda.escolheu(p.id); toast(p.nome + ' · código lido'); } catch (e) {}
       return;
     }
+    ultimoCodigoNaoAchado = limpo;
     abrirJanela('leitorNaoAchou',
       '<div class="leitor-folha" role="dialog" aria-modal="true" aria-labelledby="leitorNaoAchouTit">' +
-        '<button type="button" class="leitor-x" onclick="Leitor.fecharNaoAchou()" aria-label="fechar">' + ICO_X + '</button>' +
+        '<button type="button" class="leitor-x" id="leitorNaoAchouX" aria-label="fechar">' + ICO_X + '</button>' +
         '<h3 id="leitorNaoAchouTit">Produto não encontrado</h3>' +
-        '<p class="lc-txt">Nenhum produto cadastrado tem o código <b>' + esc(limpar(cod)) + '</b>.</p>' +
-        '<button type="button" class="btn" data-foco id="leitorCadastrar" onclick="Leitor.cadastrarComCodigo(\'' + esc(limpar(cod)).replace(/'/g, '') + '\')">Cadastrar produto com esse código</button>' +
-        '<button type="button" class="btn sec" onclick="Leitor.fecharNaoAchou();Leitor.tocarVenda()">Ler de novo</button>' +
+        '<p class="lc-txt">Nenhum produto cadastrado tem o código <b id="leitorNaoAchouCod"></b>.</p>' +
+        '<button type="button" class="btn" data-foco id="leitorCadastrar">Cadastrar produto com esse código</button>' +
+        '<button type="button" class="btn sec" id="leitorLerDeNovo">Ler de novo</button>' +
       '</div>');
+    var codEl = document.getElementById('leitorNaoAchouCod');
+    if (codEl) codEl.textContent = limpo;
+    var btnCad = document.getElementById('leitorCadastrar');
+    if (btnCad) btnCad.addEventListener('click', function () { cadastrarComCodigo(ultimoCodigoNaoAchado); });
+    var btnNovo = document.getElementById('leitorLerDeNovo');
+    if (btnNovo) btnNovo.addEventListener('click', function () { fecharJanela('leitorNaoAchou'); tocarVenda(); });
+    var btnX = document.getElementById('leitorNaoAchouX');
+    if (btnX) btnX.addEventListener('click', function () { fecharJanela('leitorNaoAchou'); });
   }
   function cadastrarComCodigo(cod) {
     fecharJanela('leitorNaoAchou');
@@ -288,9 +300,16 @@
   }
 
   /* ---------- câmera ---------- */
-  var fluxo = null, laco = null, detector = null, zxingReader = null, aoLer = null, lendo = false;
+  var fluxo = null, laco = null, detector = null, zxingReader = null, aoLer = null, lendo = false, sessaoCam = 0;
   var FORMATOS_NATIVOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'];
 
+  function pararFaixas() {
+    if (laco) { clearInterval(laco); laco = null; }
+    if (fluxo) { try { fluxo.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} fluxo = null; }
+    var v = document.getElementById('leitorVideo');
+    if (v) { try { v.srcObject = null; } catch (e) {} }
+    lendo = false;
+  }
   function abrirCamera(cb) {
     abrirJanela('leitorCamera',
       '<div class="leitor-cam" role="dialog" aria-modal="true" aria-labelledby="leitorCamTit">' +
@@ -304,26 +323,40 @@
           '<button type="button" class="btn" id="leitorManualOk" onclick="Leitor.usarManual()">Usar</button></div></div>' +
       '</div>', 'camera');
     aoLer = cb;   /* depois de abrir: abrirJanela fecha uma janela anterior e zera o retorno */
-    ligarCamera();
+    var idSessao = ++sessaoCam;
+    ligarCamera(idSessao);
   }
   function dica(msg, erro) {
     var d = document.getElementById('leitorCamDica'); if (!d) return;
     d.textContent = msg; d.className = 'lcam-dica' + (erro ? ' erro' : '');
   }
-  function ligarCamera() {
+  function ligarCamera(idSessao) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       dica('Este celular não liberou a câmera aqui. Digite o código abaixo.', true); return;
     }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
       .then(function (f) {
-        if (!document.getElementById('leitorCamera')) { f.getTracks().forEach(function (t) { t.stop(); }); return; }
+        if (idSessao !== sessaoCam || !document.getElementById('leitorCamera')) {
+          try { f.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+          return;
+        }
+        pararFaixas();
         fluxo = f;
         var v = document.getElementById('leitorVideo');
+        if (!v) { pararFaixas(); return; }
         v.srcObject = f; v.setAttribute('playsinline', ''); v.muted = true;
         var p = v.play(); if (p && p.catch) p.catch(function () {});
-        return prepararLeitor().then(function () { laco = setInterval(lerQuadro, 220); });
+        return prepararLeitor().then(function () {
+          if (idSessao !== sessaoCam || !fluxo || !document.getElementById('leitorCamera')) {
+            pararFaixas(); return;
+          }
+          if (laco) clearInterval(laco);
+          laco = setInterval(lerQuadro, 220);
+        });
       })
       .catch(function (e) {
+        if (idSessao !== sessaoCam) return;
+        pararFaixas();
         var nome = e && e.name;
         if (nome === 'NotAllowedError' || nome === 'SecurityError' || nome === 'PermissionDeniedError')
           dica('A câmera não foi permitida. Você pode digitar o código abaixo, ou liberar a câmera nos ajustes do celular.', true);
@@ -403,10 +436,16 @@
     achou(cod);
   }
   function pararCamera() {
-    if (laco) { clearInterval(laco); laco = null; }
-    if (fluxo) { try { fluxo.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} fluxo = null; }
-    aoLer = null; lendo = false;
+    sessaoCam++;
+    pararFaixas();
+    aoLer = null;
   }
+  window.addEventListener('pagehide', function () {
+    if (fluxo || laco || document.getElementById('leitorCamera')) fecharJanela('leitorCamera');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && (fluxo || laco || document.getElementById('leitorCamera'))) fecharJanela('leitorCamera');
+  });
 
   /* ---------- estilo (cores do próprio Controle) ---------- */
   var CSS = '' +

@@ -2,6 +2,7 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://painel.labofertas.com http://localhost:3100; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Diagnóstico · Lucro na Mão</title>
 <!-- o mesmo manifest e apple-touch-icon das outras paginas: e isso que o iOS le
      pra decidir a URL e o icone do atalho, e o que precisamos ver no aparelho dela -->
@@ -39,7 +40,7 @@ background:#0b0c0d;border:1px solid var(--linha);border-radius:10px;padding:12px
 <div class="card"><div class="rot">aparelho</div><div class="val" id="ua">…</div></div>
 
 <button onclick="copiar()">Copiar tudo para enviar</button>
-<button class="sec" onclick="limpar()">Limpar e recomeçar (apaga o app antigo do aparelho)</button>
+<button class="sec" onclick="limpar()">Atualizar cache do app (mantém suas vendas)</button>
 <div id="saida"></div>
 
 <script>
@@ -56,27 +57,28 @@ async function rodar(){
   try { const v = JSON.parse(localStorage.getItem('lucronamao_liberado')||'[]');
         if(Array.isArray(v)) mem = v; } catch(e){ mem = ['(storage bloqueado)']; }
 
-  const lib = doLink.length ? doLink : mem;
-  $('lib').innerHTML = lib.length
-    ? '<span class="ok">' + lib.join(' + ') + '</span>'
-    : '<span class="ruim">NADA LIBERADO (é o problema)</span>';
+  function pintar(id, cls, txt){
+    const el = $(id); el.textContent = '';
+    const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt;
+    el.appendChild(sp);
+  }
 
-  $('url').textContent = location.pathname + (location.search||'') + (location.hash||'');
+  const lib = doLink.length ? doLink : mem;
+  pintar('lib', lib.length ? 'ok' : 'ruim', lib.length ? lib.join(' + ') : 'NADA LIBERADO (é o problema)');
+
+  $('url').textContent = location.pathname;
 
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  $('modo').innerHTML = standalone
-    ? '<span class="ok">sim, pelo ícone da tela de início</span>'
-    : '<span class="aviso">não, pelo navegador</span>';
+  pintar('modo', standalone ? 'ok' : 'aviso', standalone ? 'sim, pelo ícone da tela de início' : 'não, pelo navegador');
 
   // versao do app = cache do service worker
-  let ver = '(nenhuma)';
+  let ver = '(nenhuma)', verAtual = false;
   try {
-    const ks = await caches.keys();
+    const ks = (await caches.keys()).filter(k => k.indexOf('lucronamao-') === 0);
     ver = ks.length ? ks.join(', ') : '(nenhuma)';
+    verAtual = ks.some(k => { const mv = k.match(/^lucronamao-v(\d+)$/); return mv && parseInt(mv[1], 10) >= 64; });
   } catch(e){ ver = '(não deu para ler)'; }
-  $('ver').innerHTML = /v19|v2[0-9]/.test(ver)
-    ? '<span class="ok">' + ver + ' (atual)</span>'
-    : '<span class="ruim">' + ver + ' (ANTIGA, é o problema)</span>';
+  pintar('ver', verAtual ? 'ok' : 'ruim', ver + (verAtual ? ' (atual)' : ' (ANTIGA, é o problema)'));
 
   // start_url que o icone guardaria
   let su = '(sem manifest)';
@@ -85,11 +87,11 @@ async function rodar(){
     if(el){ const mf = await (await fetch(el.href, {cache:'reload'})).json(); su = mf.start_url; }
   } catch(e){ su = 'ERRO: ' + e.message; }
   const suOk = /\/(c|d|p|cd|cp|u|tudo)\/$/.test(su);
-  $('starturl').innerHTML = (suOk ? '<span class="ok">' : '<span class="ruim">') + su + '</span>';
+  pintar('starturl', suOk ? 'ok' : 'ruim', su);
 
   $('ua').textContent = navigator.userAgent;
 
-  relatorio = {liberado: lib, url: location.href, pelo_icone: standalone,
+  relatorio = {liberado: lib, caminho: location.pathname, pelo_icone: standalone,
                versao_no_aparelho: ver, start_url: su, ua: navigator.userAgent};
 }
 
@@ -102,11 +104,17 @@ function copiar(){
 }
 
 async function limpar(){
-  $('saida').textContent = 'Limpando…';
+  if (!confirm('Isso vai limpar o cache antigo deste app para baixar a versão mais nova.\n\nRecomendamos fazer um backup das suas vendas antes. Suas vendas e sua ativação serão mantidas.\n\nDeseja continuar?')) return;
+  $('saida').textContent = 'Atualizando cache…';
   try {
-    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    for (const k of await caches.keys()) await caches.delete(k);
-    $('saida').textContent = '✓ Pronto. Agora APAGUE o ícone da tela de início e adicione de novo pelo link.';
+    const baseApp = location.pathname.replace(/\/app\/.*$/, '/app/');
+    for (const r of await navigator.serviceWorker.getRegistrations()) {
+      if (r.scope && r.scope.indexOf(baseApp) >= 0) await r.unregister();
+    }
+    for (const k of await caches.keys()) {
+      if (/^lucronamao-v\d+/.test(k)) await caches.delete(k);
+    }
+    $('saida').textContent = '✓ Cache limpo! Suas vendas e ativação foram mantidas. Feche e abra o app de novo. (Nunca apague o ícone da tela de início sem fazer backup antes.)';
   } catch(e){ $('saida').textContent = 'Erro: ' + e.message; }
 }
 
@@ -164,6 +172,7 @@ rodar();
       navigator.serviceWorker.ready.then(function(reg){
         if(!reg.active) return;
         navigator.serviceWorker.addEventListener('message', function(ev){
+          if(ev.origin && ev.origin !== location.origin) return;
           var d = ev.data || {};
           if(d.tipo !== 'nivel' || !Array.isArray(d.itens) || !d.itens.length) return;
           var i = d.itens, c = i.indexOf('controle')>=0, dv = i.indexOf('divulga')>=0, p = i.indexOf('preco')>=0;

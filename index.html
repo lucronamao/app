@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://painel.labofertas.com http://localhost:3100; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#8e2757">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -619,10 +620,42 @@ const D = {
            produtos:[], vendas:[], despesas:[], seq:1}; },
   /* o ultimo texto que ficou guardado: e pra ele que gravar() volta quando falha */
   _ultimo: null,
+  _lsCorrompido: false,
+  _sincronizado: false,
+  _sincronizando: false,
+  _cofreErro: false,
   carregar(){
     if(this._ultimo){ try{ this.dados=JSON.parse(this._ultimo); return; }catch(e){} }
-    try{ this._ultimo=localStorage.getItem(CHAVE); this.dados = JSON.parse(this._ultimo) || this.novo(); }
-    catch(e){ this.dados = this.novo(); } },
+    let bruto=null;
+    try{ bruto=localStorage.getItem(CHAVE); }catch(e){}
+    if(bruto){
+      try{
+        const parsed=JSON.parse(bruto);
+        if(parsed && typeof parsed==='object' && Array.isArray(parsed.produtos) && Array.isArray(parsed.vendas)){
+          this._ultimo=bruto; this.dados=parsed; this._lsCorrompido=false; return;
+        }
+        throw 0;
+      }catch(e){
+        /* localStorage corrompido: preserva copia bruta e aguarda Cofre recuperar */
+        this._lsCorrompido=true;
+        try{ localStorage.setItem(CHAVE+'_corrompido', bruto); }catch(e2){}
+        this.dados=this.novo(); return;
+      }
+    }
+    this._ultimo=null; this._lsCorrompido=false; this.dados=this.novo(); },
+  /* relê direto do localStorage quando outra aba gravou versao mais nova */
+  recarregarDoDisco(){
+    try{
+      const bruto=localStorage.getItem(CHAVE);
+      if(!bruto) return false;
+      const parsed=JSON.parse(bruto);
+      if(parsed && typeof parsed==='object' && Array.isArray(parsed.produtos) && Array.isArray(parsed.vendas)){
+        this.dados=parsed; this._ultimo=bruto; this._lsCorrompido=false;
+        this._revMax=Math.max(this._revMax, parsed._rev||0);
+        return true;
+      }
+    }catch(e){}
+    return false; },
   /* ===== SEM ESPACO COM 110 GB LIVRES (10/12/2026) =====
      Caso real: cliente com 110 GB livres no iPhone recebia "o celular ficou sem
      espaco", pagou iCloud de 2 TB e o erro voltou. A causa: o localStorage tem um
@@ -636,31 +669,108 @@ const D = {
   /* _revMax: o maior _rev ja visto. Restaurar um backup troca D.dados inteiro (sem
      _rev); sem isto a versao restaurada nasceria "mais velha" que o Cofre e perderia */
   _revMax: 0,
-  salvar(){
+  salvar(opts){
+    const forcar=!!(opts && opts.forcarCofre);
+    /* protecao multi-aba: confere se outra aba gravou revisao mais nova antes de sobrescrever */
+    if(!forcar){
+      try{
+        const atualTxt=localStorage.getItem(CHAVE);
+        if(atualTxt && atualTxt!==this._ultimo){
+          const atualObj=JSON.parse(atualTxt);
+          if(atualObj && (atualObj._rev||0) > this._revMax){
+            this.recarregarDoDisco();
+            if(typeof Tela!=='undefined' && Tela.render) Tela.render();
+            toast('Outra aba salvou alterações mais novas. Atualizamos a tela — confira e tente de novo.');
+            return false;
+          }
+        }
+      }catch(e){}
+    }
     const antes=this.dados._rev;
+    const antesRevMax=this._revMax;
+    const antesUltimo=this._ultimo;
+    const antesCopiaVelha=this.copiaVelha;
     this.dados._rev=Math.max(this.dados._rev||0, this._revMax)+1;
     let txt; try{ txt=JSON.stringify(this.dados); }catch(e){ this.dados._rev=antes; this.avisoFalha(); return false; }
     let ls=true; try{ localStorage.setItem(CHAVE, txt); }catch(e){ ls=false; }
     if(!ls && !Cofre.db){ this.dados._rev=antes; this.avisoFalha(); return false; }
-    if(Cofre.db) Cofre.gravar(CHAVE, txt).then(ok=>{ if(!ok && !ls) this.avisoFalha(); });
-    this._revMax=this.dados._rev; this.copiaVelha=!ls;
-    this._ultimo=txt; return true; },
+    this._revMax=this.dados._rev; this.copiaVelha=!ls; this._ultimo=txt;
+    if(Cofre.db && (this._sincronizado || forcar)){
+      const revGravada=this.dados._rev;
+      Cofre.gravarSeguro(CHAVE, txt, revGravada, forcar).then(res=>{
+        if(res && res.conflito){
+          /* Cofre tinha versao mais nova: sincroniza pra nao perder vendas */
+          this.sincronizar(); return;
+        }
+        if((!res || !res.ok) && !ls){
+          /* os dois falharam: desfaz alteracao em memoria e avisa a cliente */
+          if(antesUltimo){ try{ this.dados=JSON.parse(antesUltimo); }catch(e){} }
+          this._ultimo=antesUltimo; this._revMax=antesRevMax; this.copiaVelha=antesCopiaVelha;
+          this.avisoFalha();
+          if(typeof Tela!=='undefined' && Tela.render) Tela.render();
+        }
+      });
+    } else if(!ls){
+      /* localStorage cheio e Cofre ainda nao terminou sync: tenta gravar seguro assim que abrir */
+      const revGravada=this.dados._rev;
+      Cofre.gravarSeguro(CHAVE, txt, revGravada, false).then(res=>{
+        if(res && res.conflito){ this.sincronizar(); return; }
+        if(!res || !res.ok){
+          if(antesUltimo){ try{ this.dados=JSON.parse(antesUltimo); }catch(e){} }
+          this._ultimo=antesUltimo; this._revMax=antesRevMax; this.copiaVelha=antesCopiaVelha;
+          this.avisoFalha();
+          if(typeof Tela!=='undefined' && Tela.render) Tela.render();
+        }
+      });
+    }
+    return true; },
   avisoFalha(){ toast('Não deu pra salvar a venda. Toque em backup lá em cima agora, feche o app e abra de novo.'); clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>{ document.getElementById('toast').className='toast'; },12000); },
   /* na abertura: se o Cofre tem versao mais nova que o localStorage (porque o
-     localStorage encheu), ela vence; se o Cofre esta vazio, recebe a copia atual */
-  sincronizar(){ return Cofre.abrir().then(db=>{ if(!db) return;
-    return Cofre.ler(CHAVE).then(txt=>{
-      let doCofre=null; try{ doCofre=JSON.parse(txt); }catch(e){}
-      this._revMax=Math.max(this._revMax, this.dados._rev||0, (doCofre&&doCofre._rev)||0);
-      if(doCofre && (doCofre._rev||0) > (this.dados._rev||0)){
-        this.dados=doCofre; this._ultimo=txt; this.copiaVelha=true;
-        /* tenta deixar a copia do localStorage em dia pros outros apps */
-        try{ localStorage.setItem(CHAVE, txt); this.copiaVelha=false; }catch(e){}
-        Tela.render(); }
-      else if(!doCofre || (doCofre._rev||0) < (this.dados._rev||0) || !txt){
-        Cofre.gravar(CHAVE, JSON.stringify(this.dados)); }
-    }); }).catch(()=>{}); },
+     localStorage encheu), ela vence; se o Cofre esta vazio (sem erro), recebe a copia atual */
+  sincronizar(){
+    this._sincronizando=true;
+    return Cofre.abrir().then(db=>{
+      if(!db){ this._sincronizando=false; return; }
+      return Cofre.lerSeguro(CHAVE).then(res=>{
+        if(!res || !res.ok){
+          /* erro de leitura no Cofre: NUNCA tratar como vazio nem sobrescrever */
+          this._cofreErro=true; this._sincronizando=false; return;
+        }
+        this._cofreErro=false;
+        const txt=res.valor;
+        let doCofre=null;
+        if(txt!=null){
+          try{
+            const p=JSON.parse(txt);
+            if(p && typeof p==='object' && Array.isArray(p.produtos) && Array.isArray(p.vendas)) doCofre=p;
+            else throw 0;
+          }catch(e){
+            /* Cofre corrompido: guarda copia antes de qualquer coisa e nao sobrescreve no escuro */
+            Cofre.gravar(CHAVE+'_corrompido', String(txt));
+            this._cofreErro=true; this._sincronizado=true; this._sincronizando=false;
+            return;
+          }
+        }
+        const revLocal=this._lsCorrompido ? -1 : (this.dados._rev||0);
+        const revCofre=doCofre ? (doCofre._rev||0) : -1;
+        this._revMax=Math.max(this._revMax, revLocal>0?revLocal:0, revCofre>0?revCofre:0);
+        const localTemDados=!this._lsCorrompido && ((this.dados.produtos&&this.dados.produtos.length>0)||(this.dados.vendas&&this.dados.vendas.length>0)||revLocal>0);
+        const cofreTemDados=!!(doCofre && ((doCofre.produtos&&doCofre.produtos.length>0)||(doCofre.vendas&&doCofre.vendas.length>0)||revCofre>0));
+        if(doCofre && (revCofre > revLocal || (!localTemDados && cofreTemDados))){
+          this.dados=doCofre; this._ultimo=txt; this._lsCorrompido=false; this.copiaVelha=true;
+          /* tenta deixar a copia do localStorage em dia pros outros apps */
+          try{ localStorage.setItem(CHAVE, txt); this.copiaVelha=false; }catch(e){}
+          this._sincronizado=true; this._sincronizando=false;
+          if(typeof Tela!=='undefined' && Tela.render) Tela.render();
+          return;
+        }
+        this._sincronizado=true; this._sincronizando=false;
+        if(!this._lsCorrompido && localTemDados && (!doCofre || revLocal > revCofre)){
+          Cofre.gravarSeguro(CHAVE, JSON.stringify(this.dados), revLocal, false);
+        }
+      });
+    }).catch(()=>{ this._sincronizando=false; }); },
   /* ===== SALVOU OU DESFEZ (03/11/2026) =====
      Achado de QA: com o celular sem espaco, salvar() avisava, mas a tela seguia como
      se tivesse dado certo ("Venda registrada!" por cima do aviso) e a venda sumia ao
@@ -672,28 +782,82 @@ const D = {
 };
 /* O Cofre: IndexedDB com uma loja chave-valor. Teto = disco do aparelho, nao os
    5 MB do localStorage. Mesmo cuidado do FotosDB do Catalogo: o Safari ja travou o
-   open() sem responder, entao 4s e segue sem Cofre (o app volta ao jeito antigo). */
+   open() sem responder, entao 4s e segue sem Cofre (se abrir depois, ressincroniza). */
 const Cofre = {
-  db:null,
+  db:null, _onLateOpen:null,
   abrir(){
+    if(this.db) return Promise.resolve(this.db);
     if(this._p) return this._p;
     return this._p = new Promise(r=>{
-      const t=setTimeout(()=>r(null),4000);
+      let expirou=false;
+      const t=setTimeout(()=>{ expirou=true; r(null); },4000);
       try{ const q=indexedDB.open('lucronamao_cofre',1);
-        q.onupgradeneeded=()=>q.result.createObjectStore('kv');
-        q.onsuccess=()=>{ clearTimeout(t); this.db=q.result; r(q.result); };
-        q.onerror=()=>{ clearTimeout(t); r(null); };
-      }catch(e){ clearTimeout(t); r(null); }
+        q.onupgradeneeded=()=>{ if(!q.result.objectStoreNames.contains('kv')) q.result.createObjectStore('kv'); };
+        q.onsuccess=()=>{
+          clearTimeout(t); this.db=q.result; this._p=Promise.resolve(q.result);
+          if(expirou){ if(typeof this._onLateOpen==='function') this._onLateOpen(q.result); }
+          else r(q.result);
+        };
+        q.onerror=()=>{ clearTimeout(t); this._p=null; if(!expirou) r(null); };
+      }catch(e){ clearTimeout(t); this._p=null; if(!expirou) r(null); }
     }); },
-  ler(k){ return this.abrir().then(db=>new Promise(r=>{ if(!db) return r(null);
+  lerSeguro(k){ return this.abrir().then(db=>new Promise(r=>{ if(!db) return r({ok:false,erro:true,valor:null});
     try{ const q=db.transaction('kv','readonly').objectStore('kv').get(k);
-      q.onsuccess=()=>r(q.result==null?null:q.result); q.onerror=()=>r(null);
-    }catch(e){ r(null); } })); },
+      q.onsuccess=()=>r({ok:true,erro:false,valor:q.result==null?null:q.result});
+      q.onerror=()=>r({ok:false,erro:true,valor:null});
+    }catch(e){ r({ok:false,erro:true,valor:null}); } })); },
+  ler(k){ return this.lerSeguro(k).then(res=>res.ok?res.valor:null); },
   gravar(k,v){ return this.abrir().then(db=>new Promise(r=>{ if(!db) return r(false);
     try{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k);
       tx.oncomplete=()=>r(true); tx.onerror=tx.onabort=()=>r(false);
-    }catch(e){ r(false); } })); }
+    }catch(e){ r(false); } })); },
+  /* transacao unica: le revisao atual e so grava se for mais nova (ou forcar=true) */
+  gravarSeguro(k,v,revNova,forcar){ return this.abrir().then(db=>new Promise(r=>{ if(!db) return r({ok:false,conflito:false});
+    try{
+      const tx=db.transaction('kv','readwrite');
+      const st=tx.objectStore('kv');
+      let conflito=false;
+      const g=st.get(k);
+      g.onsuccess=()=>{
+        if(!forcar && g.result!=null){
+          try{
+            const atual=JSON.parse(g.result);
+            if(atual && (atual._rev||0) > (revNova||0)){ conflito=true; return; }
+          }catch(e){}
+        }
+        st.put(v,k);
+      };
+      tx.oncomplete=()=>r({ok:!conflito,conflito});
+      tx.onerror=tx.onabort=()=>r({ok:false,conflito:false});
+    }catch(e){ r({ok:false,conflito:false}); } })); },
+  /* guarda ate 3 copias automaticas de seguranca no IndexedDB antes de sobrescritas/restauracoes */
+  salvarSnapshot(motivo, txt){
+    if(!txt) return Promise.resolve(false);
+    return this.abrir().then(db=>new Promise(r=>{ if(!db) return r(false);
+      try{
+        const tx=db.transaction('kv','readwrite');
+        const st=tx.objectStore('kv');
+        const g=st.get('lucronamao_v1_snap_idx');
+        g.onsuccess=()=>{
+          const idx=(typeof g.result==='number' ? g.result : 0) % 3;
+          st.put(JSON.stringify({em:agora(), motivo:String(motivo||'auto'), dados:txt}), 'lucronamao_v1_snap_'+idx);
+          st.put((idx+1)%3, 'lucronamao_v1_snap_idx');
+        };
+        tx.oncomplete=()=>r(true); tx.onerror=tx.onabort=()=>r(false);
+      }catch(e){ r(false); } })); }
 };
+Cofre._onLateOpen = ()=>{ D.sincronizar(); };
+window.addEventListener('storage', e=>{
+  if(e.key!==CHAVE || !e.newValue) return;
+  try{
+    const novo=JSON.parse(e.newValue);
+    if(novo && (novo._rev||0) > D._revMax){
+      D.dados=novo; D._ultimo=e.newValue; D._revMax=novo._rev||0; D._lsCorrompido=false;
+      const fundo=document.getElementById('modalFundo');
+      if(!fundo || !fundo.classList.contains('aberto')) Tela.render();
+    }
+  }catch(e2){}
+});
 /* ===== O DIA E O DO CELULAR DELA (16/10/2026) =====
    Antes era new Date().toISOString(), que da o dia em Londres (UTC). No horario de
    Brasilia, das 21h a meia-noite a venda nascia com a data de AMANHA, sumia da tela
@@ -989,8 +1153,15 @@ const Backup = {
     const dias=(Date.now()-new Date(c.ultimoBackup))/864e5;
     return c.vendasDesdeBackup>=10 || dias>=7; },
   nomeArquivo(){ return 'Backup Controle da Lojinha '+hoje().split('-').reverse().join('-')+'.csv'; },
+  csvTextoSeguro(v){
+    let t=String(v==null?'':v);
+    if(/^[=+\-@\t\r]/.test(t)) t="'"+t;
+    return '"'+t.replace(/"/g,'""')+'"';
+  },
+  maxId(arr){ let m=0; for(let i=0;i<arr.length;i++){ if(arr[i]>m) m=arr[i]; } return m; },
+  limparCodigo(x){ return String(x==null?'':x).replace(/\s+/g,'').replace(/[^0-9A-Za-z\-_.\/+$%]/g,'').slice(0,64); },
   gerarCSV(){
-    const L=[]; const s=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const L=[]; const s=v=>this.csvTextoSeguro(v);
     const n=v=>String(Math.round(v*100)/100).replace('.',',');
     L.push('CONTROLE DA LOJINHA;BACKUP;v1');
     L.push('loja;'+s(D.dados.config.loja));
@@ -1069,6 +1240,7 @@ const Backup = {
     if(!D.gravar()){ Tela.render(); return; }
     toast('Backup salvo! Guarda ele no seu WhatsApp'); Tela.render(); },
   restaurar(arq){
+    if(arq && arq.size > 20*1024*1024){ toast('Arquivo muito grande para restaurar (máximo 20 MB).'); return; }
     const r=new FileReader();
     r.onload=()=>{ let d=null;
       try{
@@ -1133,18 +1305,25 @@ const Backup = {
         vendasDesdeBackup:Math.max(0,int(c0.vendasDesdeBackup)||0),
         wizardOk:c0.wizardOk!==false },
       produtos:[], vendas:[], despesas:[], seq:1};
+    const idsProd=new Set(), codigosVistos=new Set();
     (Array.isArray(d.produtos)?d.produtos:[]).forEach(p=>{
       const id=p?int(p.id):null;
-      if(id===null || id<0){ fora++; return; }
+      if(id===null || id<0 || idsProd.has(id)){ fora++; return; }
+      idsProd.add(id);
       const np={id, nome:tx(p.nome), custo:nr(p.custo), preco:nr(p.preco), qtd:int(p.qtd)||0};
-      const cb=typeof p.codigoBarras==='string'||typeof p.codigoBarras==='number' ? String(p.codigoBarras).replace(/\s+/g,'').slice(0,64) : '';
-      if(cb) np.codigoBarras=cb;
+      const cb=typeof p.codigoBarras==='string'||typeof p.codigoBarras==='number' ? this.limparCodigo(p.codigoBarras) : '';
+      if(cb){
+        const kcb=/^\d{12}$/.test(cb)?('0'+cb):cb.toUpperCase();
+        if(!codigosVistos.has(kcb)){ codigosVistos.add(kcb); np.codigoBarras=cb; }
+      }
       out.produtos.push(np); });
+    const idsVenda=new Set();
     (Array.isArray(d.vendas)?d.vendas:[]).forEach(v=>{
       const id=v?int(v.id):null, data=v?dia(v.data):null, pgto=v?pg(v.pgto):null;
       const itens=(v&&Array.isArray(v.itens)?v.itens:[]).filter(i=>i&&typeof i==='object').map(i=>({
         produtoId:int(i.produtoId)||0, nome:tx(i.nome), qtd:Math.max(1,int(i.qtd)||1), preco:nr(i.preco), custo:nr(i.custo)}));
-      if(id===null || id<0 || !data || !pgto || !itens.length){ fora++; return; }
+      if(id===null || id<0 || idsVenda.has(id) || !data || !pgto || !itens.length){ fora++; return; }
+      idsVenda.add(id);
       const n={id, data, criadaEm:quando(v.criadaEm)||data, itens, pgto,
         cliente:(v.cliente!=null && String(v.cliente).trim()!=='') ? tx(v.cliente) : null,
         pago:!!v.pago, total:nr(v.total), custo:nr(v.custo), parcelas:Math.max(1,int(v.parcelas)||1)};
@@ -1163,12 +1342,18 @@ const Backup = {
         if(dia(e.dataDepois)) r.dataDepois=dia(e.dataDepois);
         return r; });
       out.vendas.push(n); });
+    const idsDesp=new Set();
     (Array.isArray(d.despesas)?d.despesas:[]).forEach(x=>{
       const id=x?int(x.id):null, data=x?dia(x.data):null;
-      if(id===null || id<0 || !data){ fora++; return; }
+      if(id===null || id<0 || idsDesp.has(id) || !data){ fora++; return; }
+      idsDesp.add(id);
       out.despesas.push({id, data, desc:tx(x.desc), valor:nr(x.valor)}); });
-    const ids=[...out.produtos.map(p=>p.id),...out.vendas.map(v=>v.id),...out.despesas.map(x=>x.id),0];
-    out.seq=Math.max(int(d.seq)||1, Math.max(...ids)+1);
+    const maiorId=Math.max(
+      this.maxId(out.produtos.map(p=>p.id)),
+      this.maxId(out.vendas.map(v=>v.id)),
+      this.maxId(out.despesas.map(x=>x.id))
+    );
+    out.seq=Math.max(int(d.seq)||1, maiorId+1);
     if(!out.produtos.length && !out.vendas.length) throw 0;
     /* clientes e cobrancas: mesmas regras, no formato do lojinha.js */
     if(d._clientes && typeof d._clientes==='object' && Array.isArray(d._clientes.lista)){
@@ -1202,7 +1387,7 @@ const Backup = {
     const linhas=txt.replace(/^\uFEFF/,'').split(/\r?\n/);
     if(!linhas[0]||!linhas[0].startsWith('CONTROLE DA LOJINHA')) throw 0;
     const num2=v=>{const x=parseFloat(String(v).replace(/"/g,'').replace(',','.'));return isNaN(x)?0:x;};
-    const uns=v=>{v=String(v||'');if(v.startsWith('"')&&v.endsWith('"'))v=v.slice(1,-1).replace(/""/g,'"');return v;};
+    const uns=v=>{v=String(v||'');if(v.startsWith('"')&&v.endsWith('"'))v=v.slice(1,-1).replace(/""/g,'"');if(/^'[=+\-@\t\r]/.test(v))v=v.slice(1);return v;};
     const cols=l=>{const out=[];let cur='';let q=false;
       for(const ch of l){ if(ch==='"'){q=!q;cur+=ch;} else if(ch===';'&&!q){out.push(cur);cur='';} else cur+=ch; }
       out.push(cur); return out; };
@@ -1216,7 +1401,7 @@ const Backup = {
       if(sec==='#PRODUTOS' && c2[0]!=='id'){
         const pr={id:parseInt(c2[0])||0,nome:uns(c2[1]),custo:num2(c2[2]),preco:num2(c2[3]),qtd:parseInt(c2[4])||0};
         /* coluna 5 (codigo_barras) só existe do backup de 01/01/2027 em diante */
-        const cb=c2.length>5?uns(c2[5]).replace(/\s+/g,'').slice(0,64):'';
+        const cb=c2.length>5?this.limparCodigo(uns(c2[5])):'';
         if(cb) pr.codigoBarras=cb;
         d.produtos.push(pr);}
       if(sec==='#VENDAS' && c2[0]!=='venda'){
@@ -1286,35 +1471,53 @@ const Backup = {
       if(v.clienteId==null) delete v.clienteId;   /* venda sem cliente escolhida fica do formato de sempre */
       return v; })
       .sort((a,b)=>String(b.data).localeCompare(String(a.data)));
-    const ids=[...d.produtos.map(p=>p.id),...d.vendas.map(v=>v.id),...d.despesas.map(x=>x.id),0];
-    d.seq=Math.max(...ids)+1;
+    const maiorId=Math.max(
+      this.maxId(d.produtos.map(p=>p.id)),
+      this.maxId(d.vendas.map(v=>v.id)),
+      this.maxId(d.despesas.map(x=>x.id))
+    );
+    d.seq=maiorId+1;
     if(!d.produtos.length && !d.vendas.length) throw 0;
     return d;
   },
-  confirmaRestaurar(){ const antes=D.dados; D.dados=this._pend;
+  confirmaRestaurar(){ const antes=D.dados;
+    let antesTxt=''; try{ antesTxt=JSON.stringify(antes); }catch(e){}
+    /* guarda copia automatica de seguranca no Cofre antes de substituir */
+    if(antesTxt) Cofre.salvarSnapshot('antes_restaurar', antesTxt);
+    D.dados=this._pend;
     /* tudo o que veio do arquivo ja esta num backup: sem isto, o aviso "N vendas sem
        backup" aparecia logo depois de restaurar (QA 07/11/2026) */
     D.dados.config.vendasDesdeBackup=0;
     if(!D.dados.config.ultimoBackup) D.dados.config.ultimoBackup=agora();
     /* sem espaco: o que estava no aparelho fica como estava, e a tela nao diz que restaurou */
-    if(!D.salvar()){ D.dados=antes; return; }
+    if(!D.salvar({forcarCofre:true})){ D.dados=antes; return; }
     /* backup com clientes/cobrancas substitui as duas chaves; backup antigo (sem as
        secoes) nao mexe nelas, pra nao apagar o que ela ja cadastrou */
     const ex=this._pendExtra||{};
-    try{
-      if(ex.clientes) localStorage.setItem('lucronamao_clientes', JSON.stringify(ex.clientes));
-      if(ex.cobrancas) localStorage.setItem('lucronamao_cobrancas', JSON.stringify(ex.cobrancas));
-    }catch(e){}
+    const falhas=[];
+    if(ex.clientes){
+      try{ localStorage.setItem('lucronamao_clientes', JSON.stringify(ex.clientes)); }
+      catch(e){ falhas.push('clientes'); }
+    }
+    if(ex.cobrancas){
+      try{ localStorage.setItem('lucronamao_cobrancas', JSON.stringify(ex.cobrancas)); }
+      catch(e){ falhas.push('cobranças'); }
+    }
     this._pendExtra=null;
     Modal.fechar(); Tela.render();
-    toast('Backup restaurado! Tudo de volta no lugar'); },
+    if(falhas.length){
+      toast('Vendas restauradas, mas faltou espaço para: '+falhas.join(' e ')+'.');
+    } else {
+      toast('Backup restaurado! Tudo de volta no lugar');
+    } },
   lerChave(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
   exportarCSV(ym){
     const vs=Calc.vendasDoMes(ym);
+    const s=v=>this.csvTextoSeguro(v);
     let csv='data;produtos;quantidade;forma de pagamento;parcelas;cliente;desconto;total;custo;lucro;status\n';
-    vs.forEach(v=>{ csv+=[v.data, v.itens.map(i=>i.nome+' x'+i.qtd).join(' + '),
-      v.itens.reduce((s,i)=>s+i.qtd,0), v.pgto,
-      (v.parcelas&&v.parcelas>1)?v.parcelas+'x':'a vista', v.cliente||'',
+    vs.forEach(v=>{ csv+=[v.data, s(v.itens.map(i=>i.nome+' x'+i.qtd).join(' + ')),
+      v.itens.reduce((s2,i)=>s2+i.qtd,0), v.pgto,
+      (v.parcelas&&v.parcelas>1)?v.parcelas+'x':'a vista', s(v.cliente||''),
       String(Math.round(descontoDe(v)*100)/100).replace('.',','),
       String(Math.round(v.total*100)/100).replace('.',','), String(Math.round(v.custo*100)/100).replace('.',','),
       String(Math.round((v.total-v.custo)*100)/100).replace('.',','),

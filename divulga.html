@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://painel.labofertas.com http://localhost:3100; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#8e2757">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -470,21 +471,37 @@ document.querySelectorAll?.call(document,'#arteTipoChips'); // noop
 
 
 /* ============ PERFIL ============ */
+function imgSegura(src){ return typeof src==='string' && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(src); }
+function corSegura(c, padrao){ return (typeof c==='string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : padrao; }
 const Perfil={
   chave:'lucronamao_divulga', dados:{nome:'',insta:'',pix:'',logo:null},
-  carregar(){ try{ Object.assign(this.dados, JSON.parse(localStorage.getItem(this.chave))||{}); }catch(e){}
+  lerBruto(){ try{ const o=JSON.parse(localStorage.getItem(this.chave)); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } },
+  carregar(){ Object.assign(this.dados, this.lerBruto());
     if(!this.dados.nome){ try{ this.dados.nome=(JSON.parse(localStorage.getItem('lucronamao_v1'))||{}).config.loja||''; }catch(e){} }
     $('pfNome').value=this.dados.nome; $('pfInsta').value=this.dados.insta; $('pfPix').value=this.dados.pix;
     this.mostraLogo(); },
-  salvar(){ this.dados.nome=$('pfNome').value.trim(); this.dados.insta=$('pfInsta').value.trim();
-    this.dados.pix=$('pfPix').value.trim();
-    localStorage.setItem(this.chave, JSON.stringify(this.dados));
+  salvar(){
+    const atual=this.lerBruto();
+    atual.nome=$('pfNome').value.trim();
+    atual.insta=$('pfInsta').value.trim();
+    atual.pix=$('pfPix').value.trim();
+    this.dados=Object.assign({nome:'',insta:'',pix:'',logo:null}, atual);
+    try{ localStorage.setItem(this.chave, JSON.stringify(this.dados)); }
+    catch(e){ toastSimples('A memória do app encheu e não deu pra salvar o perfil.'); return; }
     toastSimples('Salvo! Suas mensagens e artes já estão personalizadas.');
     if(typeof Cobrar!=='undefined') Cobrar.render(); },
   mostraLogo(){ const el=$('logoPrev');
-    if(this.dados.logo){ el.innerHTML='<img src="'+this.dados.logo+'">'; $('btnTirarLogo').classList.remove('oculto'); }
-    else { el.textContent=(this.dados.nome||'?').trim().charAt(0).toUpperCase()||'?'; $('btnTirarLogo').classList.add('oculto'); } },
-  tirarLogo(){ this.dados.logo=null; localStorage.setItem(this.chave, JSON.stringify(this.dados)); this.mostraLogo(); }
+    if(imgSegura(this.dados.logo)){
+      el.textContent='';
+      const im=document.createElement('img'); im.src=this.dados.logo; im.alt='';
+      el.appendChild(im);
+      $('btnTirarLogo').classList.remove('oculto');
+    } else { el.textContent=(this.dados.nome||'?').trim().charAt(0).toUpperCase()||'?'; $('btnTirarLogo').classList.add('oculto'); } },
+  tirarLogo(){
+    const atual=this.lerBruto(); atual.logo=null;
+    this.dados=Object.assign({nome:'',insta:'',pix:'',logo:null}, atual);
+    try{ localStorage.setItem(this.chave, JSON.stringify(this.dados)); }catch(e){}
+    this.mostraLogo(); }
 };
 $('logoArq').addEventListener('change',function(){
   const f=this.files[0]; if(!f) return;
@@ -494,8 +511,10 @@ $('logoArq').addEventListener('change',function(){
       const cv=document.createElement('canvas'); const lado=Math.min(img.width,img.height);
       cv.width=320; cv.height=320; const cx=cv.getContext('2d');
       cx.drawImage(img,(img.width-lado)/2,(img.height-lado)/2,lado,lado,0,0,320,320);
-      Perfil.dados.logo=cv.toDataURL('image/jpeg',.85);
-      localStorage.setItem(Perfil.chave, JSON.stringify(Perfil.dados));
+      const atual=Perfil.lerBruto(); atual.logo=cv.toDataURL('image/jpeg',.85);
+      Perfil.dados=Object.assign({nome:'',insta:'',pix:'',logo:null}, atual);
+      try{ localStorage.setItem(Perfil.chave, JSON.stringify(Perfil.dados)); }
+      catch(e){ toastSimples('A memória do app encheu e a logo não foi salva.'); return; }
       Perfil.mostraLogo(); toastSimples('Logo salva!'); };
     img.src=fr.result; };
   fr.readAsDataURL(f); this.value='';
@@ -821,15 +840,20 @@ const Arte = {
     this.pintarFoto(); this.pintarCores(); this.pintarEstilo(); },
   salvar(){ localStorage.setItem(this.chave, JSON.stringify(this.cfg)); },
   pintarFoto(){ const el=$('fotoPrev');
-    if(this.cfg.foto){ el.innerHTML='<img src="'+this.cfg.foto+'">';
-      $('btnTirarFoto').classList.remove('oculto'); $('blocoEstilo').classList.remove('oculto'); }
-    else { el.innerHTML='<span>sem foto</span>';
+    if(imgSegura(this.cfg.foto)){
+      el.textContent='';
+      const im=document.createElement('img'); im.src=this.cfg.foto; im.alt='';
+      el.appendChild(im);
+      $('btnTirarFoto').classList.remove('oculto'); $('blocoEstilo').classList.remove('oculto');
+    } else { el.textContent=''; const sp=document.createElement('span'); sp.textContent='sem foto'; el.appendChild(sp);
       $('btnTirarFoto').classList.add('oculto'); $('blocoEstilo').classList.add('oculto'); } },
   pintarCores(){
+    const corAtual=corSegura(this.cfg.cor, temaAtual().a);
+    this.cfg.cor=corAtual;
     $('coresArte').innerHTML = PALETA_ARTE.map(cor=>
-      '<button class="'+(cor.toLowerCase()===String(this.cfg.cor).toLowerCase()?'on':'')+'" style="background:'+cor+'"'
+      '<button class="'+(cor.toLowerCase()===corAtual.toLowerCase()?'on':'')+'" style="background:'+cor+'"'
       + ' aria-label="cor" onclick="Arte.setCor(\'' + cor + '\')"></button>').join('')
-      + '<label class="custom" aria-label="outra cor"><input type="color" value="'+this.cfg.cor+'" oninput="Arte.setCor(this.value)"></label>';
+      + '<label class="custom" aria-label="outra cor"><input type="color" value="'+corAtual+'" oninput="Arte.setCor(this.value)"></label>';
   },
   pintarEstilo(){ document.querySelectorAll('#arteEstiloChips button').forEach(b=>
     b.classList.toggle('on', b.dataset.v===this.cfg.estilo)); },

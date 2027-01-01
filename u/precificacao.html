@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://painel.labofertas.com http://localhost:3100; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#8e2757">
 <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
@@ -729,12 +730,17 @@ const Catalogo = {
     d.nome =(document.getElementById('catLoja').value||'').trim();
     d.insta=(document.getElementById('catInsta').value||'').trim();
     this.gravarPerfil(d); },
+  imgSegura(src){ return typeof src==='string' && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(src); },
   mostrarLogo(){
     const d=this.lerPerfilBruto(), prev=document.getElementById('catLogoPrev'),
           bt=document.getElementById('catBtnTirarLogo');
     if(!prev) return;
-    if(d.logo){ prev.innerHTML='<img src="'+d.logo+'" alt="">'; bt.classList.remove('oculto'); }
-    else { const n=(d.nome||'').trim();
+    if(this.imgSegura(d.logo)){
+      prev.textContent='';
+      const img=document.createElement('img'); img.src=d.logo; img.alt='';
+      prev.appendChild(img);
+      bt.classList.remove('oculto');
+    } else { const n=(d.nome||'').trim();
       prev.textContent = n ? n.charAt(0).toUpperCase() : '?';
       bt.classList.add('oculto'); } },
   tirarLogo(){ const d=this.lerPerfilBruto(); d.logo=null; this.gravarPerfil(d);

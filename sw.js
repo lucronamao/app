@@ -4,7 +4,7 @@
    (3) carregar o NÍVEL DE ACESSO num lugar que atravessa o isolamento do iOS.
    ESTRATÉGIA: rede primeiro, cache como reserva. Assim a compradora sempre
    recebe a versão nova quando tem internet, e continua funcionando sem ela. */
-const CACHE = 'lucronamao-v63';
+const CACHE = 'lucronamao-v64';
 const ARQS = [
   'hub.html', 'index.html', 'precificacao.html', 'divulga.html', 'diagnostico.html', 'ativacao.js',
   /* 03/11/2026: Clientes na Mao, a regra unica do que esta liberado e os dados das clientes */
@@ -88,9 +88,9 @@ self.addEventListener('activate', e => {
      Sem isso, cada publicação nova apagaria o acesso da compradora. */
   e.waitUntil((async () => {
     const ks = await caches.keys();
-    /* `lucronamao-ativacao` e da pagina (ativacao.js): o estado da ativacao que
-       atravessa do Safari pro icone. Nao e versao velha e nunca e apagado. */
-    const velhos = ks.filter(k => k !== CACHE && k !== 'lucronamao-ativacao');
+    /* apaga SOMENTE caches antigos deste app (lucronamao-v*), preservando
+       `lucronamao-ativacao` e eventuais caches de outros projetos na mesma origem */
+    const velhos = ks.filter(k => /^lucronamao-v\d+/.test(k) && k !== CACHE);
     for (const k of velhos) {
       try {
         const c = await caches.open(k);
@@ -119,11 +119,14 @@ self.addEventListener('fetch', e => {
      ficava em branco por muitos segundos antes de usar o cache (parece "só um
      site"). Agora, se a rede não responde em 3 s e há cópia, abre a cópia; a
      resposta da rede, quando chegar, ainda atualiza o cache pra próxima vez. */
+  const escopoPath = new URL(self.registration.scope).pathname;
+  const noEscopo = url.pathname.startsWith(escopoPath);
+  const chaveCache = new Request(url.origin + url.pathname);
   const daRede = fetch(new Request(req.url, {cache: 'no-store', credentials: 'same-origin'}))
     .then(resp => {
-      if (resp && resp.ok) {
+      if (resp && resp.ok && noEscopo) {
         const copia = resp.clone();
-        caches.open(CACHE).then(c => c.put(req, copia)).catch(() => {});
+        caches.open(CACHE).then(c => c.put(chaveCache, copia)).catch(() => {});
       }
       return resp;
     });
