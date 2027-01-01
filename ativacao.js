@@ -114,18 +114,39 @@
     if (Array.isArray(p)) return p.some(function (n) { return PRODUTO_LEITOR.test(n); });
     return null;
   }
+  /* Leitor liberado para o acesso de teste do dono (somente o hash SHA-256 do e-mail). */
+  var LEITOR_TESTE_HASH = 'ba8b208f709b379fa87dba92ab44d626fc4e639fd8a43cbe9e195458ae726428';
   function comLeitor(novo) {
     if (novo && novo.estado === 'ativo') {
       if (ultimoLeitor !== null) novo.leitor = ultimoLeitor;
       else if (st && st.leitor === true && (!st.email || !novo.email || st.email === novo.email)) novo.leitor = true;
+      if (novo.h === LEITOR_TESTE_HASH) novo.leitor = true;
     }
     return novo;
+  }
+  /* Sessões já ativas: calcula o hash do e-mail guardado, sem pedir para entrar de novo. */
+  function liberarLeitorTeste() {
+    if (!st || st.estado !== 'ativo' || st.leitor === true || (!st.email && !st.h)) return;
+    var email = st.email || null;
+    var inicial = st;
+    var calculo = email ? hash(email) : Promise.resolve(st.h);
+    calculo.then(function (h) {
+      if (h !== LEITOR_TESTE_HASH || !st || st.estado !== 'ativo' || st.leitor === true) return;
+      if (email ? st.email !== email : (st !== inicial || !!st.email)) return;
+      st.leitor = true;
+      publicar();
+      try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) {}
+      espelhar(st);
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avisarProdutos);
+      else avisarProdutos();
+    }).catch(function () {});
   }
   function gravar(novo) {
     st = comLeitor(novo);
     publicar();
     try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) {}
     espelhar(st);
+    liberarLeitorTeste();
   }
   /* atravessa pro icone o que ja foi decidido; pendente e provisorio nao */
   function espelhar(s) {
@@ -428,7 +449,8 @@
     if (voluntario) {
       /* so o "ok" muda algo: vira ativo com os produtos. Reembolsado, nao achei ou
          sem rede so avisam, e o estado de antes (legado, provisorio) fica */
-      if (s === 'ok' && !(procura && !temProduto(ultimoP, procura))) {
+      if (s === 'ok' && !(procura && !temProduto(ultimoP, procura) &&
+          !(h === LEITOR_TESTE_HASH && procura.test('Leitor de código de barras')))) {
         voluntario = false; procura = null;
         gravar({ estado: 'ativo', email: email, h: h, em: Date.now(), p: ultimoP || [] });
         botao('pronto');
@@ -492,6 +514,7 @@
   /* Quem ja ativou e acabou de comprar dentro do app: confere de 10 em 10 s, por
      ate 3 min, ate o produto novo aparecer. Sem tela: o menu so se redesenha. */
   window.Ativacao.conferirCompra = function () {
+    liberarLeitorTeste();
     if (st.estado !== 'ativo' || !st.h || comprando) return false;
     comprando = true;
     var antes = chaveDosProdutos(st.p), inicio = Date.now();
@@ -535,6 +558,7 @@
 
   /* ---------- ao abrir ---------- */
   function abrir() {
+    liberarLeitorTeste();
     if (st.estado === 'bloqueado') {
       montar(telaEncerrada(st.email));
       reconferir();
